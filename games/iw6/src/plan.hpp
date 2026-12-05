@@ -1,0 +1,53 @@
+#pragma once
+
+namespace crystal {
+    // When the mod's components act.
+    enum class Stage {
+        // In main, before the game's executable is loaded.
+        post_start,
+        // Once the game has unpacked its code, on its main thread, before any of that code has run.
+        post_unpack,
+        // Each frame, with the frame drawn and the overlay open for painting.
+        draw,
+        // Each frame of the game's main thread.
+        main_frame,
+        // Each frame of the server, where entity and script calls are legal.
+        server_frame,
+    };
+
+    inline loader::Imports imports{};
+
+    namespace facets {
+        struct Imports {
+            template<typename Replacements>
+            static void install() {
+                imports.replace_all<Replacements>();
+            }
+        };
+
+        using Hooks = memory::Detours<^^game>;
+    }
+
+    // Imports and Hooks are above; each other facet is defined by the header of what it fills.
+    struct Plan {
+        using Stage = crystal::Stage;
+
+        static constexpr auto facets = ^^crystal::facets;
+
+        static constexpr auto order = std::to_array<component::Facet<Stage>>({
+            {"Imports", Stage::post_start},
+            {"Hooks", Stage::post_unpack},
+            {"Dvars", Stage::post_unpack},
+            {"Assets", Stage::post_unpack},
+            {"Commands", Stage::post_unpack},
+            {"Fallbacks", Stage::post_unpack},
+            {"Keys", Stage::post_unpack},
+            {"Builtins", Stage::post_unpack},
+            {"Binds", Stage::post_unpack},
+            {"Menu", Stage::post_unpack},
+        });
+    };
+
+    template<typename T>
+    using Component = component::Registered<Plan, T>;
+}

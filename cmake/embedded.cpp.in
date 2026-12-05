@@ -1,0 +1,8 @@
+namespace crystal::files {
+    namespace {
+@embedded_arrays@        constexpr std::array<Embedded, @embedded_count@> embedded_table{
+@embedded_rows@        };
+    }
+
+    const std::span<const Embedded> embedded{embedded_table};
+}

@@ -1,0 +1,418 @@
+#include "components/weapon_handling.hpp"
+#include "game/player.hpp"
+#include "game/weapon.hpp"
+#include "settings.hpp"
+
+namespace crystal {
+    namespace {
+        using game::WeapAnimFiles;
+        using Chosen = gui::menu::Bound<std::optional<Settings::Cut>>;
+        using FireAnims = std::pair<game::WeaponAnimNumber, game::WeaponAnimNumber>;
+
+        struct Blend {
+            game::Weapon weapon;
+            Settings::Shax shax;
+            float seen{};
+        };
+
+        // PM_Weapon_GetFireWeaponAnim takes the second of each pair when BG_UseADSFireAnim holds.
+        constexpr auto aimed_fire_anims = std::to_array<FireAnims>({
+            {game::WeaponAnimNumber::attack, game::WeaponAnimNumber::ads_attack},
+            {game::WeaponAnimNumber::attack_lastshot, game::WeaponAnimNumber::ads_attack_lastshot},
+        });
+
+        constexpr auto akimbo_triggers = 0x40000000u;
+        constexpr auto melee_button = 1u << 2u;
+        constexpr auto force_idle_transition = 0.5f;
+
+        reflect::EnumArray<game::PlayerHandIndex, std::optional<Blend>> blends{};
+
+        template<std::meta::info... Path>
+        [[nodiscard]] auto preference(const std::string& name) {
+            using Value = std::remove_cvref_t<decltype(reflect::field_at<Path...>(std::declval<Settings::Variant&>()))>;
+
+            return gui::menu::Bound<Value>{
+                .get = [name] {
+                    const auto& [weapons] = settings<Settings::Weapons>();
+                    const auto entry = lookup(weapons.variants, name);
+
+                    return entry ? reflect::field_at<Path...>(*entry) : Value{};
+                },
+                .set = [name](const Value& value) {
+                    edit_settings([&](Settings::Weapons& weapons) {
+                        reflect::field_at<Path...>(weapons.variants[name]) = value;
+                    });
+                },
+            };
+        }
+
+        template<std::meta::info Behaviour>
+        [[nodiscard]] bool handled(const game::PlayerState& state, const game::Weapon weapon) {
+            return player::is_local(state)
+                and (
+                    settings<Settings::Weapons>()->all.[: Behaviour :]
+                    or preference<^^Settings::Variant::handling, Behaviour>(weapon::variant(weapon)).get()
+                );
+        }
+
+        [[nodiscard]] bool firing(const game::PlayerActiveWeaponState& hand) {
+            return hand.weapon_state == game::WeaponState::firing;
+        }
+
+        void aim_fire(game::PlayerState& state) {
+            state.weap_common.f_weapon_pos_frac = 1.0f;
+
+            for (auto& hand : state.weap_state | std::views::filter(firing)) {
+                const auto toggle = hand.weap_anim & game::weap_anim_toggle;
+                const auto playing = static_cast<game::WeaponAnimNumber>(hand.weap_anim & ~game::weap_anim_toggle);
+
+                if (const auto aimed = aimed_fire_anims | find(playing, &FireAnims::first)) {
+                    hand.weap_anim = toggle | std::to_underlying(aimed->second);
+                }
+            }
+        }
+
+        [[nodiscard]] std::vector<gui::menu::Row> animation_rows(const std::string_view leading, const Chosen cut) {
+            auto present = reflect::enumerators<WeapAnimFiles>
+                | std::views::filter([](const WeapAnimFiles animation) {
+                    return animation > WeapAnimFiles::root
+                        and animation < WeapAnimFiles::ads_up
+                        and weapon::anim_parts(animation) != nullptr;
+                })
+                | std::ranges::to<std::vector>();
+
+            std::ranges::stable_partition(present, [leading](const WeapAnimFiles animation) {
+                return reflect::enum_name(animation).value().contains(leading);
+            });
+
+            const auto frame = cut.get().value_or(Settings::Cut{}).frame;
+            std::vector<gui::menu::Option<std::optional<Settings::Cut>>> options{
+                {std::nullopt, std::string{gui::menu::none_label}},
+            };
+
+            for (const auto animation : present) {
+                const Settings::Cut picked{
+                    .animation = animation,
+                    .frame = std::min(frame, weapon::frame_count(animation)),
+                };
+
+                options.emplace_back(picked, titled(reflect::enum_name(animation).value()));
+            }
+
+            return gui::menu::marked(cut, options);
+        }
+
+        [[nodiscard]] std::vector<gui::menu::Row> cut_rows(
+            const std::string_view title,
+            const std::string_view leading,
+            const Chosen cut
+        ) {
+            std::vector<gui::menu::Row> rows{
+                gui::menu::submenu(std::string{title}, [leading, cut] {
+                    return animation_rows(leading, cut);
+                }),
+            };
+
+            if (const auto current = cut.get(); current and weapon::anim_parts(current->animation) != nullptr) {
+                const auto last = static_cast<float>(weapon::frame_count(current->animation));
+                const auto frame = gui::menu::adapted<float>(
+                    cut,
+                    [](const std::optional<Settings::Cut>& chosen) {
+                        return static_cast<float>(chosen->frame);
+                    },
+                    [](std::optional<Settings::Cut> chosen, const float value) {
+                        chosen->frame = static_cast<int>(value);
+
+                        return chosen;
+                    }
+                );
+
+                rows.emplace_back(formatted("{} Frame", title), gui::menu::Slider{frame, {0.0f, last, 1.0f}});
+            }
+
+            return rows;
+        }
+
+        void instashoot(game::Pmove& move) {
+            auto& state = *move.ps;
+            const auto weapon = state.weap_common.weapon;
+            const auto buttons = move.cmd.buttons;
+            const auto akimbo = buttons & akimbo_triggers;
+            using enum game::WeaponState;
+            auto pressed = std::views::filter(weapon::hands, [&state, weapon, buttons, akimbo](const auto hand) {
+                const auto lifting = one_of(weapon::active(state, hand).weapon_state, raising, raising_altswitch);
+
+                return lifting and (buttons & game::pm_get_weapon_fire_button(&state, weapon, hand, akimbo)) != 0u;
+            });
+
+            if (std::ranges::empty(pressed) or not handled<^^Settings::Handling::instashoot>(state, weapon)) {
+                return;
+            }
+
+            for (const auto hand : pressed) {
+                weapon::make_ready(weapon::active(state, hand));
+            }
+        }
+
+        void play_shax(
+            const game::LocalClientNum client,
+            const game::Weapon weapon,
+            const game::PlayerHandIndex hand,
+            const Settings::Cut& shax,
+            const WeapAnimFiles previous,
+            const float transition
+        ) {
+            const auto frames = weapon::frame_count(shax.animation);
+
+            memory::original<game::start_weapon_anim>(client, weapon, hand, shax.animation, previous, transition);
+
+            game::x_anim_set_time(
+                weapon::view_model_tree(hand),
+                static_cast<std::uint32_t>(shax.animation),
+                static_cast<float>(std::min(shax.frame, frames)) / static_cast<float>(frames)
+            );
+        }
+
+        struct WeaponHandling : Component<WeaponHandling> {
+            struct Hooks {
+                // PM_Weapon lerps the ADS fraction before its state machine fires, and PmoveSingle lerps nothing after it,
+                // so the shot is aimed here rather than in PM_UpdateAimDownSightLerp.
+                static void pm_weapon(const auto next, game::Pmove* const move, auto) {
+                    instashoot(*move);
+                    next();
+
+                    if (weapon_handling::fires_aimed(*move->ps)) {
+                        aim_fire(*move->ps);
+                    }
+                }
+
+                static void pm_begin_weapon_change(
+                    const auto next,
+                    game::Pmove* const move,
+                    const game::Weapon weapon,
+                    const bool alternate,
+                    const bool quick,
+                    std::uint32_t* const seed
+                ) {
+                    auto& state = *move->ps;
+                    const auto held = state.weap_common.weapon;
+                    const auto hasty = quick or handled<^^Settings::Handling::always_quick_swap>(state, held);
+                    const auto anims = std::to_array(state.weap_state);
+                    const auto swapping = any_set<game::PmFlags::sprinting>(state.pm_flags)
+                        and handled<^^Settings::Handling::sprint_swaps>(state, held);
+
+                    next(move, weapon, alternate, hasty, seed);
+
+                    if (swapping) {
+                        for (auto&& [active, previous] : std::views::zip(state.weap_state, anims)) {
+                            active.weap_anim = previous.weap_anim;
+                        }
+                    }
+                }
+
+                static void pm_begin_weapon_change_instant(
+                    bool& instant,
+                    const game::Weapon weapon,
+                    const game::PlayerState* const state
+                ) {
+                    instant = instant or (player::is_local(*state) and not weapon::armed(weapon));
+                }
+
+                static void pm_weapon_check_for_change_weapon_raise(
+                    const auto next,
+                    game::Pmove* const move,
+                    auto,
+                    auto,
+                    auto,
+                    auto,
+                    const game::PlayerHandIndex hand
+                ) {
+                    const auto& state = *move->ps;
+
+                    if (not handled<^^Settings::Handling::double_taps>(state, state.weap_common.weapon)) {
+                        return next();
+                    }
+
+                    game::pm_weapon_idle(move, hand);
+                    weapon::pm_start_weapon_anim(*move->ps, game::WeaponAnimNumber::force_idle, hand);
+                }
+
+                static void pm_weapon_finish_weapon_change(const auto next, game::Pmove* const move, auto...) {
+                    auto& state = *move->ps;
+                    const auto raised = move->cmd.weapon;
+                    const auto slot = state.weapons_equipped | index_of(raised.data, &game::Weapon::data);
+
+                    if (slot and handled<^^Settings::Handling::always_first_raise>(state, raised)) {
+                        state.weap_equipped_data[*slot].used_before = false;
+                    }
+
+                    next();
+                }
+
+                static void pm_weapon_off_hand_prepare(const auto next, game::Pmove* const move) {
+                    auto& state = *move->ps;
+                    auto& common = state.weap_common;
+                    const auto& active = weapon::active(state, game::PlayerHandIndex::right);
+                    const auto before = active.weapon_state;
+
+                    next();
+
+                    if (active.weapon_state == before) {
+                        return;
+                    }
+
+                    if (
+                        not any_set<game::PlayerWeaponFlags::using_offhand_underbarrel>(common.weap_flags)
+                        and handled<^^Settings::Handling::instaswaps>(state, common.weapon)
+                    ) {
+                        common.weapon = {};
+                    }
+
+                    if (not player::is_local(state)) {
+                        return;
+                    }
+
+                    const auto& [equipment] = settings<Settings::EquipmentAnimations>();
+                    const auto lethal = weapon::definition(common.off_hand).weap_def->offhand_class
+                        == common.offhand_primary;
+                    const auto animation = lethal ? equipment.primary_offhand : equipment.secondary_offhand;
+
+                    if (not animation) {
+                        return;
+                    }
+
+                    const auto used = std::to_underlying(common.last_weapon_hand) + 1;
+
+                    for (const auto hand : weapon::hands | std::views::take(used)) {
+                        weapon::pm_start_weapon_anim(state, *animation, hand);
+                    }
+                }
+
+                static void start_weapon_anim(
+                    const auto next,
+                    const game::LocalClientNum client,
+                    const game::Weapon weapon,
+                    const game::PlayerHandIndex hand,
+                    const WeapAnimFiles animation,
+                    const WeapAnimFiles previous,
+                    const float transition
+                ) {
+                    const auto raising = weapon::active(game::cg.get()->predicted_player_state, hand).weapon_state
+                        == game::WeaponState::raising;
+                    using enum WeapAnimFiles;
+                    const auto raised = one_of(animation, raise, first_raise, quick_raise, empty_raise);
+                    const auto shax = raised and raising
+                        ? preference<^^Settings::Variant::shax>(weapon::variant(weapon)).get()
+                        : std::nullopt;
+                    const auto loaded = [](const Settings::Cut& cut) {
+                        return weapon::anim_parts(cut.animation) != nullptr;
+                    };
+                    blends[hand].reset();
+
+                    if (not shax or not loaded(shax->cut) or not shax->prior.transform(loaded).value_or(true)) {
+                        return next();
+                    }
+
+                    if (not shax->prior) {
+                        return play_shax(client, weapon, hand, shax->cut, previous, transition);
+                    }
+
+                    next(client, weapon, hand, shax->prior->animation, previous, transition);
+
+                    blends[hand] = Blend{
+                        .weapon = weapon,
+                        .shax = *shax,
+                    };
+                }
+
+                static void weapon_run_x_model_anims(
+                    const auto next,
+                    const game::LocalClientNum client,
+                    auto,
+                    const game::PlayerHandIndex hand
+                ) {
+                    next();
+
+                    auto& awaited = blends[hand];
+
+                    if (not awaited) {
+                        return;
+                    }
+
+                    auto& [weapon, shax, seen] = *awaited;
+                    const auto& [animation, frame] = *shax.prior;
+                    const int frames{weapon::anim_parts(animation)->numframes};
+                    const auto tree = weapon::view_model_tree(hand);
+                    const auto time = game::x_anim_get_time(tree, static_cast<std::uint32_t>(animation));
+                    const auto looped = time < std::exchange(seen, time);
+                    const auto reached = time * static_cast<float>(frames)
+                        >= static_cast<float>(std::min(frame, frames));
+
+                    if (reached or looped) {
+                        play_shax(client, weapon, hand, shax.cut, animation, force_idle_transition);
+                        awaited.reset();
+                    }
+                }
+            };
+
+            static void post_unpack() {
+                std::ranges::for_each(game::action_slot_usage_allowed_weapon_state_checks, memory::skip);
+            }
+        };
+    }
+
+    bool weapon_handling::fires_aimed(const game::PlayerState& state) {
+        return &state == &game::cg.get()->predicted_player_state
+            and (game::cg_pmove.get()->cmd.buttons & melee_button) == 0u
+            and std::ranges::any_of(state.weap_state, firing)
+            and preference<^^Settings::Variant::ads_on_fire>(weapon::variant(state.weap_common.weapon)).get();
+    }
+
+    gui::menu::Page weapon_handling::page(const game::Weapon weapon) {
+        const auto name = weapon::variant(weapon);
+        const auto shax = preference<^^Settings::Variant::shax>(name);
+
+        auto rows = reflect::map_fields<Settings::Handling>([&name]<std::meta::info Behaviour> {
+            return gui::menu::Row{
+                gui::menu::caption<Behaviour>(),
+                gui::menu::Toggle{preference<^^Settings::Variant::handling, Behaviour>(name)},
+            };
+        }) | std::ranges::to<std::vector>();
+
+        rows.emplace_back(
+            gui::menu::caption<^^Settings::Variant::ads_on_fire>(),
+            gui::menu::Toggle{preference<^^Settings::Variant::ads_on_fire>(name)}
+        );
+
+        rows.append_range(cut_rows("Shax", "reload", gui::menu::adapted<std::optional<Settings::Cut>>(
+            shax,
+            [](const std::optional<Settings::Shax>& chosen) -> std::optional<Settings::Cut> {
+                return chosen.transform(&Settings::Shax::cut);
+            },
+            [](const std::optional<Settings::Shax>& chosen, const std::optional<Settings::Cut>& value) {
+                return value.transform([&chosen](const Settings::Cut& picked) {
+                    return Settings::Shax{
+                        .cut = picked,
+                        .prior = chosen.and_then(&Settings::Shax::prior),
+                    };
+                });
+            }
+        )));
+
+        if (shax.get()) {
+            rows.append_range(cut_rows("Shax Prior", "raise", gui::menu::adapted<std::optional<Settings::Cut>>(
+                shax,
+                [](const std::optional<Settings::Shax>& chosen) {
+                    return chosen.and_then(&Settings::Shax::prior);
+                },
+                [](std::optional<Settings::Shax> chosen, const std::optional<Settings::Cut>& value) {
+                    chosen->prior = value;
+
+                    return chosen;
+                }
+            )));
+        }
+
+        return {weapon::caption(weapon), std::move(rows)};
+    }
+}

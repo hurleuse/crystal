@@ -1,0 +1,64 @@
+#include "claims.hpp"
+#include "current.hpp"
+#include "gui/overlay.hpp"
+#include "gui/theme.hpp"
+
+namespace crystal::gui {
+    std::vector<Run> unmarked(const std::string_view line) {
+        return {{{}, line}};
+    }
+
+    Context::Context(const Markup markup) {
+        // The markup, the theme and the key claims are the process's, as ImGui's current context is.
+        if (ImGui::GetCurrentContext() != nullptr) {
+            panic("a gui::Context exists already");
+        }
+
+        ImGui::CreateContext();
+
+        auto& io = ImGui::GetIO();
+        io.IniFilename = nullptr;
+        io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+
+        theme::apply();
+        current.markup = markup;
+    }
+
+    Context::~Context() {
+        current.markup = unmarked;
+        input::enforced.with(&input::Claims::clear);
+        ImGui::DestroyContext();
+    }
+
+    void Context::present(Backend& backend, const Frame& frame, const std::function_ref<void()> paint) {
+        const ScopedValue _{current.backend, &backend};
+        const auto& [size, cursor, focused, step] = frame;
+        const auto measured = std::chrono::duration<float>{watch_.lap()}.count();
+
+        auto& io = ImGui::GetIO();
+        io.DisplaySize = size;
+        io.DeltaTime = step.value_or(measured);
+        ImGui::GetStyle().FontScaleMain = size.y / theme::reference_height;
+
+        io.AddFocusEvent(focused);
+        io.AddMousePosEvent(cursor.x, cursor.y);
+
+        for (const auto& event : input::pending.collect()) {
+            event(io);
+        }
+
+        backend.begin_frame();
+        ImGui::NewFrame();
+
+        paint();
+
+        io.MouseDrawCursor = input::claims.everything;
+        input::enforced.with([](input::Claims& last) {
+            std::swap(last, input::claims);
+        });
+        input::claims.clear();
+
+        ImGui::Render();
+        backend.render(*ImGui::GetDrawData());
+    }
+}

@@ -1,0 +1,26 @@
+#include <winver.h>
+
+1 ICON "@mod_icon@"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION @mod_version_fields@
+PRODUCTVERSION @mod_version_fields@
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "@mod_name@"
+            VALUE "ProductName", "@mod_name@"
+            VALUE "FileVersion", "@mod_version@"
+            VALUE "ProductVersion", "@mod_version@"
+        END
+    END
+
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

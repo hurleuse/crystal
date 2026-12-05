@@ -1,0 +1,9 @@
+/build/
+/cmake-build-*/
+/.idea/
+/.vs/
+/.vscode/
+/re_reference/*
+!/re_reference/README.md
+/CLAUDE.local.md
+__pycache__/

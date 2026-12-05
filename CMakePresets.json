@@ -1,0 +1,76 @@
+{
+    "version": 6,
+    "configurePresets": [
+        {
+            "name": "default",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build",
+            "environment": {
+                "CCACHE_SLOPPINESS": "pch_defines,time_macros,include_file_mtime,include_file_ctime"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_C_COMPILER": "x86_64-w64-mingw32-gcc",
+                "CMAKE_CXX_COMPILER": "x86_64-w64-mingw32-g++",
+                "CMAKE_RC_COMPILER": "windres"
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "default",
+            "configurePreset": "default"
+        },
+        {
+            "name": "iw6",
+            "configurePreset": "default",
+            "targets": [
+                "iw6"
+            ]
+        },
+        {
+            "name": "gui",
+            "configurePreset": "default",
+            "targets": [
+                "gui_host",
+                "gui_tests",
+                "gui_null_tests",
+                "gui_d3d11_tests",
+                "gui_host_tests"
+            ]
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "default",
+            "configurePreset": "default",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "gui",
+            "configurePreset": "default",
+            "output": {
+                "outputOnFailure": true
+            },
+            "filter": {
+                "include": {
+                    "label": "^gui"
+                }
+            }
+        },
+        {
+            "name": "iw6",
+            "configurePreset": "default",
+            "output": {
+                "outputOnFailure": true
+            },
+            "filter": {
+                "include": {
+                    "label": "^iw6$"
+                }
+            }
+        }
+    ]
+}
