@@ -4,7 +4,7 @@
 
 - Before a change of more than a few lines is committed, a fresh subagent that has seen only the diff and these rules looks for what is wrong with it, and what it finds is settled first.
 
-- Every finished change is deployed, committed and pushed, without asking: copy `build/bin/iw6/crystal.exe` next to the game's `iw6mp64_ship.exe` (quit the game first; the file is locked while it runs), commit to `main` and `git push origin main`. Throwaway probes and test scripts stay out of the commit and out of the game folder.
+- Throwaway probes and test scripts stay out of any commit and out of the game folder.
 
 - The game's code is read in `re_reference/<game>/<build>`, only through `python tools/asm_slice.py` and the rules in [re_reference/README.md](re_reference/README.md) (`--help` has an example of every mode; the listings are too large to open, and the dumps are in no commit: git ignores them): `iw6` (`iw6/ship`) is the build the mod runs, `iw6_xbox` (`iw6/xbox360_dev`) the one with every name and type. What has been learned is in [games/iw6/docs/re-notes](games/iw6/docs/re-notes/README.md), a note per component: read the one for the subject before working on it, and write what the change learned into it, dead ends included. A name or a purpose that is a guess is labelled as one, and nothing is built on a heuristic.
 
