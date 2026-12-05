@@ -210,12 +210,10 @@ namespace crystal {
                     }
                 }
 
-                static void pm_begin_weapon_change_instant(
-                    bool& instant,
-                    const game::Weapon weapon,
-                    const game::PlayerState* const state
-                ) {
-                    instant = instant or (player::is_local(*state) and not weapon::armed(weapon));
+                // Only the client's own choice of none is instant: on a ladder the engine changes to none by itself,
+                // while the usercmd names the weapon, and that drop plays out.
+                static void pm_begin_weapon_change_instant(bool& instant, const game::Pmove* const move) {
+                    instant = instant or (player::is_local(*move->ps) and not weapon::armed(move->cmd.weapon));
                 }
 
                 static void pm_weapon_check_for_change_weapon_raise(

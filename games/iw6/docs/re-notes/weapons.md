@@ -81,9 +81,18 @@ the dropped one for a drop, the raised one for a raise.
   `weapon_select` the alternate flag.
 - **Vish Glitch is a change to none that only the client makes.** The bind selects none with `CG_SelectWeapon`, and
   a mid hook where `PM_BeginWeaponChange` decides (`pm_begin_weapon_change_instant`) makes the local player's change
-  to none instant. Client prediction drops the gun at once, while the server keeps the old weapon in `ready`:
-  it never receives a usercmd asking for none, and `gclient_s.sess.cmd.weapon` keeps the old weapon while
-  `cl.cgameUserCmdWeapon` is 0. The desync lives in the client's selection alone.
+  to none instant when the usercmd asks for none. Client prediction drops the gun at once, while the server keeps the
+  old weapon in `ready`: it never receives a usercmd asking for none, and `gclient_s.sess.cmd.weapon` keeps the old
+  weapon while `cl.cgameUserCmdWeapon` is 0. The desync lives in the client's selection alone.
+- **The engine changes to none by itself too.** `PM_Weapon_CheckForChangeWeapon`, the only caller of
+  `PM_BeginWeaponChange`, passes it `cmd.weapon` or none: none on a ladder (`pm_flags & 8`, with `quick` set), with
+  `weapFlags & 0x80` or `eFlags & 0x200000` (field names from Xbox; what the two bits mean is not known), and for a
+  held weapon the player no longer has, which `PM_BeginWeaponChange` makes instant itself. None of those branches
+  reads `cmd.weapon`, so the hook asks whether the usercmd names none, not whether the new weapon is none: that test
+  made the local player's ladder drop instant, on the server and in prediction. A vished player's usercmd names none
+  on a ladder as well; prediction holds nothing by then, and when it starts again from a snapshot in which the server
+  still holds the weapon, the change it makes instant is the vish once more. The function keeps its `pmove_t` in the
+  home slot of `rcx`, `rsp + 0xA0` at the hook, and reads it back from there at `0x1402731C1`.
 - **The weapon is down when `PM_Weapon_OffHandPrepare` runs.** `PM_Weapon_CheckForOffHand` (`0x140276AD0`) calls
   `PM_Weapon_OffHandInit` (`0x14027A130`), which sets hand 0 to `offhand_init` (16) for the quick drop time and clears
   `using_offhand`; `PM_WeaponProcessState` runs `PM_Weapon_OffHandPrepare` (`0x14027A500`: pmove) when that time is

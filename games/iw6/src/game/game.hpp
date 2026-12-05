@@ -527,9 +527,9 @@ namespace crystal::game {
     inline constexpr Symbol<void(Pmove*, Pml*)> pm_air_move{0x140263210};
     inline constexpr Symbol<const float> pm_back_speed_scale{0x1407B4490};
     inline constexpr Symbol<void(Pmove*, Weapon, bool, bool, std::uint32_t*)> pm_begin_weapon_change{0x140272CD0};
-    inline constexpr Mid<bool, Weapon, const PlayerState*> pm_begin_weapon_change_instant{
+    inline constexpr Mid<bool, const Pmove*> pm_begin_weapon_change_instant{
         0x140272FF9,
-        {&Registers::r14, &Registers::rbx, &Registers::rsi},
+        {&Registers::r14, memory::Operand{&Registers::rsp, 0xA0}},
     };
     inline constexpr Mid<Trace> pm_check_duck_stand_trace{0x140263C79, {memory::Operand{&Registers::rbp, -0x30}}};
     inline constexpr Symbol<float(Pmove*, Usercmd*)> pm_cmd_scale_walk{0x1402648C0};
