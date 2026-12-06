@@ -1,4 +1,3 @@
-#include "game/weapon.hpp"
 #include "settings.hpp"
 
 namespace crystal {
@@ -41,12 +40,33 @@ namespace crystal {
         }
 
         [[nodiscard]] bool can_charge(const game::PlayerState& ps) {
-            return ps.ground_entity_num != game::entity_none
-                and ps.pm_type == game::PmType::normal
+            return ps.pm_type == game::PmType::normal
                 and (std::to_underlying(ps.e_flags) & charge_breaking_e_flags) == 0
                 and (ps.other_flags & charge_breaking_other_flags) == 0
-                and not any_set<game::PmFlags::mantle, game::PmFlags::ladder, game::PmFlags::sliding>(ps.pm_flags)
-                and not weapon::using_offhand(ps);
+                and not any_set<game::PmFlags::mantle, game::PmFlags::ladder, game::PmFlags::sliding>(ps.pm_flags);
+        }
+
+        // PM_WeaponHasChargeMelee, which PC inlines into PM_Weapon_MeleeUseChargeAnim.
+        [[nodiscard]] bool has_charge_melee(const game::Pmove& pm) {
+            const auto& ps = *pm.ps;
+            std::int32_t time{};
+            std::int32_t delay{};
+            game::bg_get_melee_charge_time(
+                &ps,
+                game::bg_using_alternate(&ps),
+                ps.weap_common.last_weapon_hand == game::PlayerHandIndex::left,
+                &time,
+                &delay,
+                game::WeapAnimFiles::melee_hit
+            );
+
+            return time > 0
+                and game::bg_view_model_anim_exists(
+                    &ps,
+                    game::WeapAnimFiles::melee_fatal,
+                    game::PlayerHandIndex::right,
+                    pm.handler
+                ) != 0;
         }
 
         void start_lunge(const game::Pmove* const pm) {
@@ -66,7 +86,7 @@ namespace crystal {
             ps.melee_charge_time = ps.weap_state[0].weapon_delay;
         }
 
-        void lunge_move(game::Pmove* const pm, game::Pml* const pml) {
+        void lunge_move(game::Pmove* const pm, game::Pml* const pml, const bool airborne) {
             auto& ps = *pm->ps;
             const auto velocity = vector_at(ps.velocity);
             const auto speed = length(velocity);
@@ -88,6 +108,10 @@ namespace crystal {
             } else {
                 ps.melee_charge_time -= pml->msec;
             }
+
+            // IW4's PM_SetMovementDir reads the displacement; BG_UpdateMovementDir reads the wish direction.
+            std::ranges::copy(planar(direction), pml->wishdir);
+            game::bg_update_movement_dir(pm, pml, airborne);
         }
 
         struct Melee : Component<Melee> {
@@ -168,7 +192,11 @@ namespace crystal {
                 }
 
                 static void pm_walk_move(const auto next, game::Pmove* const pm, game::Pml* const pml) {
-                    lunging(*pm->ps) ? lunge_move(pm, pml) : next();
+                    lunging(*pm->ps) ? lunge_move(pm, pml, false) : next();
+                }
+
+                static void pm_air_move(const auto next, game::Pmove* const pm, game::Pml* const pml) {
+                    lunging(*pm->ps) ? lunge_move(pm, pml, true) : next();
                 }
 
                 static std::int32_t pm_weapon_check_for_off_hand_lock_view(
@@ -186,7 +214,10 @@ namespace crystal {
                         return next();
                     }
 
-                    return charging(ps) and ps.melee_charge_ent != game::entity_none and ps.melee_charge_dist > 0;
+                    return charging(ps)
+                        and ps.melee_charge_ent != game::entity_none
+                        and static_cast<float>(ps.melee_charge_dist) > iw4_melee_range
+                        and has_charge_melee(*pm);
                 }
 
                 static void pm_weapon_melee_init(const auto next, auto, auto, game::PlayerState* const ps, auto) {

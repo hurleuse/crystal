@@ -18,7 +18,10 @@ plain `aim_automelee_range` was 128). Weapons with `meleeOverrideValues` keep Gh
   (`meleeChargeDelay`, or `iMeleeDelay` within `player_meleeRange`). `Pmove` then runs `PM_MeleeChargeMove` instead of
   walking or air moves: it slows the speed linearly to 0 over the remaining time, moves with the mean of the two speeds
   (`PM_ProjectVelocity` on the ground normal, then `PM_StepSlideMove`) and clears the charge when the time runs out. So
-  the player covers `meleeChargeDist` in the delay unless a wall stops them. The hit is decided when the delay ends:
+  the player covers `meleeChargeDist` in the delay unless a wall stops them. `PM_Weapon_MeleeInit` picks the charge
+  animation and its time and delay only when the flag is set, `meleeChargeDist` is over `player_meleeRange` and
+  `PM_WeaponHasChargeMelee` agrees (the animation exists and `meleeChargeTime` is positive); a closer target gets the
+  plain swing, and still the lunge. The hit is decided when the delay ends:
   `PM_Weapon_MeleeFire` raises the melee event and the server traces `player_meleeRange` (64) along the view,
   `player_meleeWidth` and `player_meleeHeight` 10. A lunge that falls short misses. `PM_Weapon_MeleeInit` (`0x82110398`)
   puts every melee in state 13 with `weaponTime` and `weaponDelay` from the weapon (`iMeleeTime` and `iMeleeDelay`, or
@@ -36,7 +39,17 @@ plain `aim_automelee_range` was 128). Weapons with `meleeOverrideValues` keep Gh
   hand) waits for that result and runs when `weaponDelay` ends; with no result it moves on to state 14. The component
   puts a plain swing in state 13 too, with the delay `BG_GetMeleeTime` gave (about 80 ms for the knife), holds every
   melee event back until the wait ends, raises it there by anim (11 is 48, 14 is 49, anything else 47) and narrows the
-  trace to IW4's 64 by 10 by 10. A standing bot dies at 64 units and lives at 75.
+  trace to IW4's 64 by 10 by 10. A standing bot dies at 64 units and lives at 75. The component's
+  `PM_Weapon_MeleeUseChargeAnim` is IW4's rule: a charge with `meleeChargeDist` over 64 and
+  `PM_WeaponHasChargeMelee`, which PC inlines there as `BG_GetMeleeChargeTime` (`0x140284540`, animation 10) giving
+  a time above 0 and `BG_ViewModelAnimExists` (`0x14028B680`) for animation 11. Stock Ghosts asks for a standing
+  player, a target within `BG_GetMeleeRange` and at about the same height, and a clear trace to it. With the knife
+  the charge delay is 200 ms and the plain one 80 ms (measured): a bot 85 units away is reached at
+  `2 * meleeChargeDist / 0.08` and dies. The component's lunge takes its time from `weaponDelay`, so it lasts as
+  long as the swing. IW4's `PM_MeleeChargeCheck` times it by distance alone (`meleeChargeDelay` beyond 64 units,
+  and no lunge when that delay is 0), so a weapon without a charge melee lunges at a far target over its plain delay
+  here and over `meleeChargeDelay` in IW4. The knife has a charge melee; which other lunging weapons lack one is
+  not known.
 - **The misses Ghosts adds are skipped.** On a miss `FireWeaponMelee` zeroes the velocity and calls
   `PM_MeleeChargeClear` (`0x1402674B0`; span `0x14041F869` to `0x14041F885`), and `PM_WeaponProcessState` swaps
   in the `melee_miss` anim (`PM_Weapon_MeleeUpdateAnimFromResult` at `0x140275968`).
@@ -45,17 +58,56 @@ plain `aim_automelee_range` was 128). Weapons with `meleeOverrideValues` keep Gh
   `otherFlags & 0x800`, and otherwise steers toward 30 units from the target (`PM_MeleeChargeCatchupVelocity`,
   `0x140267240`, at most 600 units/s). There is no separate move: `PM_WalkMove` (`0x140269E90`) and
   `PM_AirMove` (`0x140263210`) skip friction while charging. `PM_StepSlideMove` is `0x14026D2D0`
-  (`pm, pml, gravity, ?`; walk passes 0, 1). The component keeps those checks and runs IW4's move in place of
-  the walk move. The port requires ground contact (`groundEntityNum != 2047`) both when accepting the charge and
-  when updating it. An airborne press still starts a plain swing. IW4's dev-build `PM_MeleeChargeCheck`
-  (`0x82108FB8`) has no explicit ground-entity check, so that function alone does not establish IW4's airborne rule.
-  `PM_MeleeGetEntityOriginVelocity` (`0x1402678A0`) gives the target's origin.
-- **Equipment can interrupt a lunge.** IW4's `PM_Weapon_CheckForOffHand` (`0x82112908`) accepts either offhand
+  (`pm, pml, gravity, bCheckFootsteps`; walk passes 0, 1 and air 1, 1). The component keeps those checks but the
+  offhand one and runs IW4's move in place of the walk and the air move. `PM_MeleeGetEntityOriginVelocity`
+  (`0x1402678A0`) gives the target's origin, which stands in for the `meleeChargeYaw` IW4's command carried.
+- **A lunge goes on in the air but does not start there.** In the IW4 dev build nothing on the way asks for
+  ground: `AimAssist_ApplyAutoMelee` refuses only prone, `PM_MeleeChargeStart` only a `meleeChargeDist` of 0, and
+  `PM_MeleeChargeCheck` (`0x82108FB8`) ends a charge on `pm_type` other than normal, `eFlags & 0xC00` (the flags
+  that send `PmoveSingle` to its turret branch, `0x3800` in Ghosts) and mantle or ladder, nothing else. IW4's
+  `PmoveSingle` (`0x8210B540`) picks the ladder move first, then `PM_MeleeChargeMove` on the flag, then walk or
+  air, and the charge move passes no gravity to `PM_StepSlideMove`. So a lunge that runs off a ledge goes on level
+  through the air, still slowing to 0, before the player drops. The latest retail IW4 does not start a lunge in the
+  air: that is the project owner's word, not a finding, since the only IW4 dump here is the dev build, and where
+  retail tests it is not known. The component tests it in its `PM_MeleeChargeStart` (`groundEntityNum` 2047 clears
+  the charge, and the press gives the plain swing); that place is a choice. Ghosts' own
+  `PM_MeleeIsValidStartCharge` (Xbox name) also refuses an airborne start, unless `almostGroundPlane` is set, and
+  its checks add the slide, `weapFlags & 2`, `otherFlags & 0x800` and a target on another moving platform. Ghosts
+  runs `PM_MeleeChargeUpdate` before `PM_CheckLadderMove` and IW4 its check after, so on a ladder the port's charge
+  ends a frame later than IW4's; `PM_LadderMove` calls `PM_AirMove` (`0x140266939`) after `Jump_Check`, so a
+  jump off the ladder on that frame runs the lunge move instead.
+  Dead ends: the port once required ground contact on every update too. A lunge that left the ground lost the
+  charge and kept its speed, 1600 units/s and more, into the air move, which has no friction, and threw the
+  player. It then followed the dev build and let a lunge start in a jump (measured: pressed 35 units up, the
+  player rose 9 more and the bot died), which retail does not do.
+  Measured in the running game, Lunge Range raised and a frozen bot 200 units away (`meleeChargeDist` 165 to
+  184): on flat ground the player covers the distance in 200 ms, the speed falling evenly from
+  `2 * meleeChargeDist / 0.2` to 0, and the bot dies; pressed 35 units up in a jump, the command still carries the
+  distance, the start is refused, the plain swing runs (delay 80 ms), the player does not move and the bot lives;
+  lifted 70 units off the ground 50 ms into a lunge, the player goes on level through air-move frames, the speed
+  falling as before, ends with no velocity and only then falls. The probe's ledge finder picked a spot where the
+  standing player has no ground entity (stuck in something, a guess), so the walk-off was measured by the lift
+  alone.
+- **On the ground the legs follow the lunge.** IW4's `PmoveSingle` sets `forwardmove` to 127 and `rightmove` to 0
+  while the flag is set, and so does Ghosts' (`0x14026A77D`). IW4's charge move ends with `PM_SetMovementDir`,
+  which takes the direction from the distance moved while `groundEntityNum` is set and writes 0 in the air. Ghosts
+  has `BG_UpdateMovementDir` (`0x140256FF0`: `pm, pml, clampOnly`; the walk move passes 0 and the air move 1),
+  which on the ground takes it from `pml->wishdir` when the player moved more than `5 * frametime` and is not
+  prone, and with `clampOnly` only keeps it within 50/256 of a turn of the view. The component writes the lunge's
+  direction to `wishdir` and passes what the move it replaces passes, so the write does nothing in the air. Measured: `movementDir`
+  is 128 during a ground lunge toward yaw 180.
+- **Equipment can be used during a lunge.** IW4's `PM_Weapon_CheckForOffHand` (`0x82112908`) accepts either offhand
   button's rising edge throughout melee. Its first excluded weapon state is 16. Ghosts calls `BG_MeleeChargeShouldLockView` at
   `0x140276B9B` in states 13 through 15 and drops the press if the animation still locks the view. The port bypasses
   that call for its melee weapons. Without the melee-charge flag the stock call already returns zero.
-  The usual offhand inventory checks and equip animation still run.
+  The usual offhand inventory checks and equip animation still run. The lunge goes on under the equipment: IW4's
+  check never looks at the weapon, so the component leaves out Ghosts' `weapFlags & 2` rule. Clearing the charge
+  there left the player sliding at the lunge's speed. Measured: with the lethal or the tactical button pressed
+  50 ms into a lunge, the weapon state goes to the offhand ones and the lunge still ends where it would have.
 - **`PM_GetEffectiveStance` (`0x140265E70`)** returns 0 standing, 1 prone, 2 crouched and 3 for the last stand
   crawl.
 - **The class menu after spawning takes `+melee`.** A probe that presses melee from Lua right after the map loads
   hits CHANGE LOADOUT instead; send `+enter` twice, some 600 frames apart, before the first press.
+- **A lunge can be probed with the window in the background.** The screen targets are still built, so a script that
+  faces the player at a frozen bot (`setorigin`, `setplayerangles`) and presses `+melee` gets a charge. A temporary
+  builtin that hands its string to `command::execute` lets the GSC probe time the presses in seconds itself.

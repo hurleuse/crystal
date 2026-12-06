@@ -222,10 +222,6 @@ namespace crystal::weapon {
         hand.weapon_delay = 0;
     }
 
-    [[nodiscard]] inline bool using_offhand(const game::PlayerState& state) {
-        return any_set<game::PlayerWeaponFlags::using_offhand>(state.weap_common.weap_flags);
-    }
-
     inline void pm_start_weapon_anim(
         game::PlayerState& state,
         const game::WeaponAnimNumber animation,

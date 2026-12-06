@@ -494,6 +494,8 @@ namespace crystal::game {
     inline constexpr Symbol<std::int32_t(const PlayerState*, Weapon, bool)> bg_get_ammo_not_in_clip{0x140271F60};
     inline constexpr Symbol<std::int32_t(const PlayerState*, Weapon, bool)> bg_get_clip_size{0x1402828A0};
     inline constexpr Symbol<float(const PlayerState*, Weapon, bool)> bg_get_melee_auto_aim_range{0x140284400};
+    inline constexpr Symbol<void(const PlayerState*, bool, bool, std::int32_t*, std::int32_t*, WeapAnimFiles)>
+        bg_get_melee_charge_time{0x140284540};
     inline constexpr Symbol<float(Weapon, bool)> bg_get_melee_height{0x1402847A0};
     inline constexpr Symbol<float(std::int32_t, Weapon, bool)> bg_get_melee_range{0x140284820};
     inline constexpr Symbol<void(const PlayerState*, bool, bool, std::int32_t*, std::int32_t*)>
@@ -514,7 +516,10 @@ namespace crystal::game {
         bg_player_state_to_entity_state{0x14025E340};
     inline constexpr Symbol<void(std::uint32_t, bool)> bg_setup_weapon_index{0x14027E120};
     inline constexpr Symbol<std::int32_t(Weapon, bool)> bg_start_ammo{0x14028AC70};
+    inline constexpr Symbol<void(Pmove*, Pml*, std::int32_t)> bg_update_movement_dir{0x140256FF0};
     inline constexpr Symbol<bool(const PlayerState*)> bg_using_alternate{0x140272410};
+    inline constexpr Symbol<std::int32_t(const PlayerState*, WeapAnimFiles, PlayerHandIndex, std::uint8_t)>
+        bg_view_model_anim_exists{0x14028B680};
     inline constexpr Symbol<WeaponCompleteDef*> bg_weapon_complete_defs{0x141885690};
     inline constexpr Symbol<const WeaponDef*(Weapon, bool)> bg_weapon_def{0x1402601B0};
     inline constexpr Symbol<bool(Weapon)> bg_weapon_is_dual_wield{0x14028C9F0};
@@ -526,6 +531,7 @@ namespace crystal::game {
     inline constexpr Symbol<const float> jump_ladder_push_speed{0x1407B3974};
     inline constexpr Symbol<void(PlayerState*, std::uint32_t)> pm_add_event{0x1402631B0};
     inline constexpr Symbol<void(Pmove*, std::int32_t)> pm_add_touch_ent{0x1402631C0};
+    inline constexpr Symbol<void(Pmove*, Pml*)> pm_air_move{0x140263210};
     inline constexpr Symbol<const float> pm_back_speed_scale{0x1407B4490};
     inline constexpr Symbol<void(Pmove*, Weapon, bool, bool, std::uint32_t*)> pm_begin_weapon_change{0x140272CD0};
     inline constexpr Mid<bool, const Pmove*> pm_begin_weapon_change_instant{
