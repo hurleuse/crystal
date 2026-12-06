@@ -34,9 +34,12 @@ namespace crystal {
             };
 
             static void draw() {
-                const auto& [style, controls] = settings<gui::menu::Style, gui::menu::Controls>();
+                const auto current = settings<gui::menu::Style, gui::menu::Controls>();
+                const auto& [style, controls] = current;
+                static std::shared_ptr<const Settings> previous;
 
-                shown.frame(controls, style);
+                const auto changed = std::exchange(previous, current.root) != current.root;
+                shown.frame(controls, style, changed);
             }
         };
     }

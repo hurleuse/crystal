@@ -72,6 +72,7 @@ namespace crystal::gui::menu {
     struct Page {
         std::string title;
         std::vector<Row> rows;
+        bool edits_change_rows = true;
     };
 
     // A page is asked for again whenever it is shown or one of its rows was used, so it shows things as they are.

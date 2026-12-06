@@ -9,11 +9,18 @@ namespace crystal::gui::menu {
         }
 
         void refresh(State& state) {
+            state.refresh_requested = false;
             auto& [source, page, place] = state.trail.back();
             page = source();
             place = moved(place, page.rows.size(), 0);
             state.cursor = static_cast<float>(place.cursor);
             state.first = static_cast<float>(place.first);
+        }
+
+        void refresh_if_requested(State& state) {
+            if (state.refresh_requested and state.open and std::holds_alternative<Browsing>(state.mode)) {
+                refresh(state);
+            }
         }
 
         [[nodiscard]] std::vector<std::size_t> route(const State& state) {
@@ -47,11 +54,9 @@ namespace crystal::gui::menu {
             choice.index.set(moved({choice.index.get(), 0uz}, choice.options.size(), direction).cursor);
         }
 
-        void adjust(const auto&, const int) {}
-
         void select(const Action& action, State& state) {
             action.run();
-            refresh(state);
+            state.refresh_requested = true;
         }
 
         void select(const Submenu& submenu, State& state) {
@@ -59,7 +64,7 @@ namespace crystal::gui::menu {
                 .source = submenu.open,
                 .place = state.remembered[route(state)],
             });
-            refresh(state);
+            state.refresh_requested = true;
         }
 
         void select(const Toggle& toggle, State&) {
@@ -190,11 +195,15 @@ namespace crystal::gui::menu {
             place = moved(place, page.rows.size(), vertical);
 
             std::visit([&](const auto& held) {
-                if (horizontal != 0) {
-                    adjust(held, horizontal);
+                if constexpr (requires { adjust(held, horizontal); }) {
+                    if (horizontal != 0) {
+                        adjust(held, horizontal);
+                        state.refresh_requested |= page.edits_change_rows;
+                    }
                 }
 
                 if (selected) {
+                    state.refresh_requested |= page.edits_change_rows;
                     select(held, state);
                 }
             }, page.rows[place.cursor].control);
@@ -221,13 +230,16 @@ namespace crystal::gui::menu {
 
     Menu::~Menu() = default;
 
-    void Menu::frame(const Controls& controls, const Style& style) {
+    void Menu::frame(const Controls& controls, const Style& style, const bool changed) {
         auto& state = *state_;
+        state.refresh_requested |= changed and state.trail.back().page.edits_change_rows;
+        refresh_if_requested(state);
 
         std::visit([&](auto& mode) {
             step(mode, state, controls);
         }, state.mode);
 
+        refresh_if_requested(state);
         animate(state, style.animated, ImGui::GetIO().DeltaTime);
         paint(state, style);
     }

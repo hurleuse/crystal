@@ -7,6 +7,9 @@ for each direction: with `save_with_location` the location's Save also saves the
 `load_with_location` its Load also loads it. Save and Load are also the `save_location` and `load_location` binds, which
 a button fires only while the player crouches.
 
+Location's Save posts a player order to the game thread. On the first save the open page can still have only
+the Save row when the action returns. The menu rebuilds it when the game thread publishes the updated settings.
+
 - **Every spawn clears both cheat flags.** `ClientSpawn` zeroes the whole `gclient_s`, ufo included, and sets
   `gentity_s.flags` to `0x20`, which drops god mode. The component writes both bits from the settings before every
   `ClientEndFrame` (`0x1403C8BC0`) of the local player instead of once. No stock MP script touches either bit.

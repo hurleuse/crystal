@@ -39,6 +39,7 @@ namespace crystal::gui::menu {
     struct State {
         std::vector<Level> trail;
         bool open{};
+        bool refresh_requested{};
         std::map<std::vector<std::size_t>, Place> remembered{};
         Mode mode{};
         float presence{};

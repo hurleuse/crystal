@@ -154,7 +154,7 @@ namespace crystal::gui::menu {
 
         void paint_page(const State& state, const Style& style, const Canvas& canvas, const float height) {
             const auto& [source, page, place] = state.trail.back();
-            const auto& [title, rows] = page;
+            const auto& rows = page.rows;
             const auto& [x, y, size, rounding, color, font, animated] = style;
             const auto middle = title_height / 2.0f;
             const auto hug = scroller(0.0f).grown(padding);
@@ -166,7 +166,7 @@ namespace crystal::gui::menu {
             });
 
             canvas.glass(bar, coat(color), hug);
-            canvas.text({10.0f, middle}, title, {font, 20.0f, theme::grey(1.0f)}, leading);
+            canvas.text({10.0f, middle}, page.title, {font, 20.0f, theme::grey(1.0f)}, leading);
 
             if (rows.empty()) {
                 return;

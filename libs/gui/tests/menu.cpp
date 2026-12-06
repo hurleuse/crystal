@@ -132,6 +132,81 @@ namespace crystal {
                 testing::expect_equal(shown.stage.backend.last().captures, 0uz);
             }
 
+            static void additional_rows_are_available_after_a_toggle() {
+                bool expanded{};
+                bool ran{};
+                Shown shown{{submenu("Options", [&] {
+                    std::vector<Row> rows{{"Expand", Toggle{bound(expanded)}}};
+
+                    if (expanded) {
+                        rows.emplace_back("Extra", Action{[&] { ran = true; }});
+                    }
+
+                    return rows;
+                })}};
+
+                shown.stage.press(ImGuiKey_Insert);
+                shown.stage.press(ImGuiKey_Enter);
+                shown.stage.press(ImGuiKey_Enter);
+                shown.stage.press(ImGuiKey_DownArrow);
+                shown.stage.press(ImGuiKey_Enter);
+                testing::expect(ran, "the newly revealed action ran");
+            }
+
+            static void a_deferred_save_reveals_load_in_the_open_submenu() {
+                bool saving{};
+                bool loaded{};
+                bool changed{};
+                std::vector<Row> rows{{"Save", Action{[&] { saving = true; }}}};
+                gui::menu::Menu menu{[&] {
+                    return Page{"Self", {submenu("Location", [&] { return rows; })}};
+                }};
+                tested::Stage stage{[&] {
+                    menu.frame({}, still, std::exchange(changed, false));
+                }};
+
+                stage.frame();
+                stage.press(ImGuiKey_Insert);
+                stage.press(ImGuiKey_Enter);
+                stage.press(ImGuiKey_Enter);
+                testing::expect(saving, "save requested");
+
+                rows.emplace_back("Load", Action{[&] { loaded = true; }});
+                changed = true;
+                stage.press(ImGuiKey_DownArrow);
+                stage.press(ImGuiKey_Enter);
+                testing::expect(loaded, "load available when the save finished");
+            }
+
+            static void a_page_with_deferred_edits_reads_fresh_values_on_reopen() {
+                float server{};
+                float pending{};
+                bool changed{};
+                gui::menu::Menu menu{[&] {
+                    const auto value = std::make_shared<float>(server);
+                    const Bound<float> field{
+                        .get = [value] { return *value; },
+                        .set = [&, value](const float next) { pending = *value = next; },
+                    };
+
+                    return Page{"Player", {{"Rank", Slider{field, {0.0f, 10.0f, 1.0f}}}}, false};
+                }};
+                tested::Stage stage{[&] { menu.frame({}, still, std::exchange(changed, false)); }};
+
+                stage.frame();
+                stage.press(ImGuiKey_Insert);
+                stage.press(ImGuiKey_RightArrow);
+                changed = true;
+                stage.press(ImGuiKey_RightArrow);
+                testing::expect_equal(pending, 2.0f);
+
+                stage.press(ImGuiKey_Insert);
+                server = 7.0f;
+                stage.press(ImGuiKey_Insert);
+                stage.press(ImGuiKey_RightArrow);
+                testing::expect_equal(pending, 8.0f);
+            }
+
             static void typed_text_is_accepted_on_confirm() {
                 std::string name{"ab"};
                 Shown shown{{{"Name", Text{bound(name), 4uz}}}};

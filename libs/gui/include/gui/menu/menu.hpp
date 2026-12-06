@@ -45,8 +45,8 @@ namespace crystal::gui::menu {
         Menu& operator=(const Menu&) = delete;
         ~Menu();
 
-        // Takes this frame's input and paints what is showing.
-        void frame(const Controls& controls, const Style& style);
+        // Set changed when an external update may have changed the open page's rows.
+        void frame(const Controls& controls, const Style& style, bool changed = false);
 
         // Shows a line for three seconds. From any thread.
         void toast(std::string text);

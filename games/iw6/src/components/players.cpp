@@ -178,7 +178,12 @@ namespace crystal {
 
             rows.emplace_back("Save", gui::menu::Action{player::ordered(client, save)});
 
-            return {shown->name, std::move(rows)};
+            // Editing these controls queues a player order. Keep the edited values until the page is reopened.
+            return {
+                .title = shown->name,
+                .rows = std::move(rows),
+                .edits_change_rows = false,
+            };
         }
 
         struct Players : Component<Players> {
