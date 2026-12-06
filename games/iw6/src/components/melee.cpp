@@ -41,7 +41,8 @@ namespace crystal {
         }
 
         [[nodiscard]] bool can_charge(const game::PlayerState& ps) {
-            return ps.pm_type == game::PmType::normal
+            return ps.ground_entity_num != game::entity_none
+                and ps.pm_type == game::PmType::normal
                 and (std::to_underlying(ps.e_flags) & charge_breaking_e_flags) == 0
                 and (ps.other_flags & charge_breaking_other_flags) == 0
                 and not any_set<game::PmFlags::mantle, game::PmFlags::ladder, game::PmFlags::sliding>(ps.pm_flags)
@@ -141,7 +142,10 @@ namespace crystal {
 
                     if (not lunges(ps)) {
                         next();
-                    } else if (pm->cmd.melee_charge_dist == 0 or pm->cmd.melee_charge_ent == game::entity_none) {
+                    } else if (
+                        ps.ground_entity_num == game::entity_none or pm->cmd.melee_charge_dist == 0
+                        or pm->cmd.melee_charge_ent == game::entity_none
+                    ) {
                         game::pm_melee_charge_clear(&ps);
                     } else {
                         ps.pm_flags = with_flags<game::PmFlags::melee_charge>(ps.pm_flags);
@@ -167,8 +171,12 @@ namespace crystal {
                     lunging(*pm->ps) ? lunge_move(pm, pml) : next();
                 }
 
-                static void pm_air_move(const auto next, game::Pmove* const pm, game::Pml* const pml) {
-                    lunging(*pm->ps) ? lunge_move(pm, pml) : next();
+                static std::int32_t pm_weapon_check_for_off_hand_lock_view(
+                    const auto next,
+                    const game::PlayerState* const ps,
+                    auto
+                ) {
+                    return lunges(*ps) ? 0 : next();
                 }
 
                 static bool pm_weapon_melee_use_charge_anim(const auto next, game::Pmove* const pm) {

@@ -499,6 +499,8 @@ namespace crystal::game {
     inline constexpr Symbol<void(const PlayerState*, bool, bool, std::int32_t*, std::int32_t*)>
         bg_get_melee_time{0x1402848C0};
     inline constexpr Symbol<float(Weapon, bool)> bg_get_melee_width{0x140284A60};
+    inline constexpr Symbol<std::int32_t(const PlayerState*, std::uint8_t)>
+        bg_melee_charge_should_lock_view{0x14025DEE0};
     inline constexpr Symbol<const ADSOverlay*(Weapon, bool)> bg_get_overlay{0x140284DD0};
     inline constexpr Symbol<void(const PlayerState*, float*, std::int32_t)> bg_get_player_eye_position{0x14025D4B0};
     inline constexpr Symbol<float(Weapon, bool, std::int32_t)> bg_get_surface_penetration_depth{0x14027D2C0};
@@ -524,7 +526,6 @@ namespace crystal::game {
     inline constexpr Symbol<const float> jump_ladder_push_speed{0x1407B3974};
     inline constexpr Symbol<void(PlayerState*, std::uint32_t)> pm_add_event{0x1402631B0};
     inline constexpr Symbol<void(Pmove*, std::int32_t)> pm_add_touch_ent{0x1402631C0};
-    inline constexpr Symbol<void(Pmove*, Pml*)> pm_air_move{0x140263210};
     inline constexpr Symbol<const float> pm_back_speed_scale{0x1407B4490};
     inline constexpr Symbol<void(Pmove*, Weapon, bool, bool, std::uint32_t*)> pm_begin_weapon_change{0x140272CD0};
     inline constexpr Mid<bool, const Pmove*> pm_begin_weapon_change_instant{
@@ -570,6 +571,7 @@ namespace crystal::game {
         void(Pmove*, WeaponAnimNumber, std::uint32_t, float, std::uint32_t, PlayerHandIndex)
     > pm_weapon_begin_weapon_raise{0x1402761F0};
     inline constexpr Call pm_weapon_check_for_change_weapon_raise{0x140276788, pm_weapon_begin_weapon_raise};
+    inline constexpr Call pm_weapon_check_for_off_hand_lock_view{0x140276B9B, bg_melee_charge_should_lock_view};
     inline constexpr Symbol<void(Pmove*, WeaponState, std::uint32_t*)> pm_weapon_finish_weapon_change{0x140277E60};
     inline constexpr Symbol<void(Pmove*, PlayerHandIndex)> pm_weapon_idle{0x1402789E0};
     inline constexpr Symbol<void(Pmove*, std::int32_t, PlayerState*, std::uint32_t*)> pm_weapon_melee_init{0x140279550};

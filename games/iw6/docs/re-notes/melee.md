@@ -46,7 +46,15 @@ plain `aim_automelee_range` was 128). Weapons with `meleeOverrideValues` keep Gh
   `0x140267240`, at most 600 units/s). There is no separate move: `PM_WalkMove` (`0x140269E90`) and
   `PM_AirMove` (`0x140263210`) skip friction while charging. `PM_StepSlideMove` is `0x14026D2D0`
   (`pm, pml, gravity, ?`; walk passes 0, 1). The component keeps those checks and runs IW4's move in place of
-  the walk and air moves; `PM_MeleeGetEntityOriginVelocity` (`0x1402678A0`) gives the target's origin.
+  the walk move. The port requires ground contact (`groundEntityNum != 2047`) both when accepting the charge and
+  when updating it. An airborne press still starts a plain swing. IW4's dev-build `PM_MeleeChargeCheck`
+  (`0x82108FB8`) has no explicit ground-entity check, so that function alone does not establish IW4's airborne rule.
+  `PM_MeleeGetEntityOriginVelocity` (`0x1402678A0`) gives the target's origin.
+- **Equipment can interrupt a lunge.** IW4's `PM_Weapon_CheckForOffHand` (`0x82112908`) accepts either offhand
+  button's rising edge throughout melee. Its first excluded weapon state is 16. Ghosts calls `BG_MeleeChargeShouldLockView` at
+  `0x140276B9B` in states 13 through 15 and drops the press if the animation still locks the view. The port bypasses
+  that call for its melee weapons. Without the melee-charge flag the stock call already returns zero.
+  The usual offhand inventory checks and equip animation still run.
 - **`PM_GetEffectiveStance` (`0x140265E70`)** returns 0 standing, 1 prone, 2 crouched and 3 for the last stand
   crawl.
 - **The class menu after spawning takes `+melee`.** A probe that presses melee from Lua right after the map loads
