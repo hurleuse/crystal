@@ -493,6 +493,8 @@ namespace crystal::game {
         bg_get_ammo_in_clip_for_weapon{0x140271EA0};
     inline constexpr Symbol<std::int32_t(const PlayerState*, Weapon, bool)> bg_get_ammo_not_in_clip{0x140271F60};
     inline constexpr Symbol<std::int32_t(const PlayerState*, Weapon, bool)> bg_get_clip_size{0x1402828A0};
+    inline constexpr Symbol<void(const PlayerState*, Weapon, bool, bool, std::int32_t*, std::int32_t*)>
+        bg_get_fire_time{0x140283110};
     inline constexpr Symbol<float(const PlayerState*, Weapon, bool)> bg_get_melee_auto_aim_range{0x140284400};
     inline constexpr Symbol<void(const PlayerState*, bool, bool, std::int32_t*, std::int32_t*, WeapAnimFiles)>
         bg_get_melee_charge_time{0x140284540};
@@ -509,6 +511,7 @@ namespace crystal::game {
     inline constexpr Symbol<Weapon(const PlayerState*)> bg_get_viewmodel_weapon{0x14027D510};
     inline constexpr Symbol<char*(Weapon, bool, char*, std::uint32_t)> bg_get_weapon_name_complete{0x14027D780};
     inline constexpr Symbol<bool(Weapon, bool)> bg_is_aim_down_sight{0x1402867F0};
+    inline constexpr Symbol<bool(Weapon, bool)> bg_is_bolt_action{0x140286970};
     inline constexpr Symbol<const std::uint32_t> bg_last_parsed_weapon_index{0x141885680};
     inline constexpr Symbol<std::int32_t(Weapon, bool)> bg_max_ammo{0x140287960};
     inline constexpr Symbol<std::int32_t(const PlayerState*, Weapon)> bg_player_has_weapon{0x140222D90};

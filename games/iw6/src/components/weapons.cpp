@@ -383,6 +383,77 @@ namespace crystal {
                     });
                 }
 
+                static void rechamber_jitter() {
+                    player::order(player::local(), [](game::Gentity& player) {
+                        auto& state = player.client->ps;
+                        auto& common = state.weap_common;
+                        const auto slot = state.weapons_equipped | index_of(common.weapon.data, &game::Weapon::data);
+
+                        if (
+                            not player::alive(player)
+                            or not weapon::armed(common.weapon)
+                            or not slot
+                            or any_set<game::PlayerWeaponFlags::using_offhand>(common.weap_flags)
+                        ) {
+                            return;
+                        }
+
+                        auto& equipped = state.weap_equipped_data[*slot];
+                        auto& right = weapon::active(state, game::PlayerHandIndex::right);
+
+                        if (equipped.dual_wielding) {
+                            return;
+                        }
+
+                        if (common.last_weapon_hand == game::PlayerHandIndex::left) {
+                            common.last_weapon_hand = game::PlayerHandIndex::right;
+                            equipped.needs_rechamber[0] = false;
+
+                            if (one_of(right.weapon_state, game::WeaponState::firing, game::WeaponState::rechambering)) {
+                                weapon::make_ready(right);
+                                weapon::pm_start_weapon_anim(
+                                    state,
+                                    game::WeaponAnimNumber::force_idle,
+                                    game::PlayerHandIndex::right
+                                );
+                            }
+
+                            return;
+                        }
+
+                        const auto alternate = any_set<game::PlayerWeaponFlags::alternate>(common.weap_flags);
+
+                        if (not game::bg_is_bolt_action(common.weapon, alternate)) {
+                            return menu::toast("Not Bolt Action");
+                        }
+
+                        std::int32_t fire_time{};
+                        std::int32_t fire_delay{};
+                        game::bg_get_fire_time(&state, common.weapon, alternate, true, &fire_time, &fire_delay);
+
+                        if (fire_time <= 0 or fire_delay <= 0 or fire_time != fire_delay) {
+                            return menu::toast("Cannot Rechamber Jitter");
+                        }
+
+                        if (
+                            game::bg_get_ammo_in_clip_for_weapon(
+                                &state,
+                                common.weapon,
+                                alternate,
+                                game::PlayerHandIndex::right
+                            ) <= 0
+                        ) {
+                            return menu::toast("Clip Empty");
+                        }
+
+                        common.last_weapon_hand = game::PlayerHandIndex::left;
+                        equipped.needs_rechamber[0] = true;
+                        right.weapon_state = game::WeaponState::firing;
+                        right.weapon_time = 1;
+                        right.weapon_delay = 1;
+                    });
+                }
+
                 [[=binds::Options{glitch_rows}]] static void alt_glitch() {
                     glitched = not glitched;
                     weapon::rebuild_view_model();

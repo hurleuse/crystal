@@ -183,3 +183,30 @@ the dropped one for a drop, the raised one for a raise.
   jumps over those three checks and keeps the rest: no snapshot, mantling, a ladder, disabled weapons, a vehicle or
   turret. The server needs no change: `PM_Weapon_CheckForChangeWeapon` holds the requested weapon in the user command
   until `PM_Weapon_InValidChangeWeaponState` lets it through.
+- **Rechamber Jitter is a non-akimbo weapon running with `lastWeaponHand == left`.** Non-akimbo weapons leave their
+  akimbo timers at the asset defaults (`iFireTimeAkimbo = 100`, `akimboStateTimers.iFireDelay = 100`,
+  `akimboStateTimers.rechamberTimeOneHanded = 100`, `akimboStateTimers.iRechamberBoltTime = 0`, measured in the running
+  game on Prison Break for every bolt-action weapon: `iw6_fp6_mp`, `iw6_l115a3_mp`, `iw6_usr_mp`, `iw6_uts15_mp`, as
+  well as non-bolt-action weapons such as `iw6_ak12_mp` and `iw6_mts255_mp`; real akimbo pistols set `iFireDelay = 0`).
+  While `weapEquippedData[slot].dualWielding` stays false, `PM_Weapon` only loops hand 0
+  (`BG_PlayerLastWeaponHandForViewWeapon` reads `dualWielding`), whereas `PM_Weapon_FireWeapon`, `PM_Weapon_StartFiring`
+  and `PM_Weapon_CheckForRechamber` treat `weapCommon.lastWeaponHand == left` (1) as dual wielding. `BG_GetFireTime`
+  (`0x140283110`) then returns `fireTime = 100` and `fireDelay = 100` (`fireTime` scales with attachment and ADS
+  fire-rate multipliers while `fireDelay` does not, so the loop requires `fireTime == fireDelay > 0`);
+  `PM_Weapon_StartFiring` sets `weaponState = firing` (6), `weaponTime = 100`, `weaponDelay = 100` and
+  `needsRechamber[0] = true` when `BG_IsBoltAction` (`0x140286970`) holds, and `PM_Weapon_FireWeapon` skips the shot
+  and ammo use because `weaponDelay != 0`. After 100 ms `PM_Weapon_WeaponTimeAdjust` expires both timers on the same
+  frame and returns `delayedAction = 1` with `weaponTime = 0`. `PM_WeaponProcessHand` calls
+  `PM_Weapon_CheckForRechamber` first, which sees state 6 rather than 7 (so `BG_WeaponDoesNotNeedToBeRechambered` never
+  runs), starts a rechamber (`WEAP_RECHAMBER` / `WEAP_ADS_RECHAMBER` with the `0x800` toggle flipped, state 7,
+  `weaponTime = 100`, `weaponDelay = 1`, event 34 `EV_RECHAMBER_WEAPON`) and returns false. `PM_WeaponProcessHand` keeps
+  going with the same `delayedAction = 1`; `PM_WeaponProcessState` returns 0 for state 7, `PM_Weapon_ShouldBeFiring`
+  returns 1 because `delayedAction != 0`, and `PM_Weapon_FireWeapon` runs `PM_Weapon_StartFiring` again, resetting the
+  timers to 100 / 100 and state 6 without firing. The cycle repeats every ~100 ms hands-free on both server and client
+  prediction until a weapon change (at the 100 ms boundary `weaponTime == 0`, so `PM_Weapon_CheckForChangeWeapon` runs
+  before `PM_WeaponProcessHand` and `PM_Weapon_FinishWeaponChange` resets `lastWeaponHand`) or toggling the bind off; a
+  reload, offhand, mantle or empty clip interrupts the 100 ms loop but leaves `lastWeaponHand == left` set until a
+  weapon change, spawn (`PlayerCmd_setSpawnWeapon`) or toggle off. On a non-bolt-action weapon
+  `PM_Weapon_CheckForRechamber` returns at once and the `StartFiring` loop silently locks the gun in `firing`, so the
+  `rechamber_jitter` bind in `games/iw6/src/components/weapons.cpp` checks `BG_IsBoltAction`, `BG_GetFireTime`
+  (`fireTime == fireDelay > 0`) and clip ammo, and toggles `lastWeaponHand` back to right on a second press.
