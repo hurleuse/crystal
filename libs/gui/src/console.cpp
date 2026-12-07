@@ -49,8 +49,8 @@ namespace crystal::gui {
 
         void plain(const std::string_view line, const ImVec4& color) {
             ImGui::PushStyleColor(ImGuiCol_Text, color);
+            const scope_exit pop_color{[] { ImGui::PopStyleColor(); }};
             ImGui::TextUnformatted(line.data(), line.data() + line.size());
-            ImGui::PopStyleColor();
         }
     }
 
@@ -135,7 +135,11 @@ namespace crystal::gui {
 
         void show_suggestions() const {
             ImGui::SetNextWindowPos(ImGui::GetCursorScreenPos());
-            ImGui::BeginTooltip();
+            if (not ImGui::BeginTooltip()) {
+                return;
+            }
+
+            const scope_exit end_tooltip{ImGui::EndTooltip};
 
             const auto first = std::max(browsed - max_suggestions, 0z);
             const auto visible = suggestions | std::views::drop(first) | std::views::take(max_suggestions);
@@ -148,6 +152,8 @@ namespace crystal::gui {
             const auto columns = static_cast<int>(1uz + widest);
 
             if (ImGui::BeginTable("suggestions", columns, ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_NoHostExtendX)) {
+                const scope_exit end_table{ImGui::EndTable};
+
                 for (const auto& [index, name, notes] : std::views::zip(std::views::iota(first), visible, details)) {
                     ImGui::TableNextRow();
 
@@ -163,15 +169,11 @@ namespace crystal::gui {
                         plain(elided(note, longest_detail), place == 0z ? theme::text : theme::muted);
                     }
                 }
-
-                ImGui::EndTable();
             }
 
             if (const auto shown = std::ranges::ssize(visible); shown != std::ssize(suggestions)) {
                 plain(formatted("{} to {} of {}", first + 1z, first + shown, suggestions.size()), theme::muted);
             }
-
-            ImGui::EndTooltip();
         }
 
         void prompt() {
@@ -205,7 +207,12 @@ namespace crystal::gui {
         }
 
         static void output() {
-            ImGui::BeginChild("output");
+            const auto visible_child = ImGui::BeginChild("output");
+            const scope_exit end_child{ImGui::EndChild};
+
+            if (not visible_child) {
+                return;
+            }
 
             log::read([](const log::Lines& lines) {
                 ImGuiListClipper clipper{};
@@ -234,8 +241,6 @@ namespace crystal::gui {
             } else if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) {
                 ImGui::SetScrollHereY(1.0f);
             }
-
-            ImGui::EndChild();
         }
 
         void frame() {
@@ -267,15 +272,18 @@ namespace crystal::gui {
             ImGui::SetNextWindowPos({});
             ImGui::SetNextWindowSize({io.DisplaySize.x, height});
 
-            if (ImGui::Begin("console", nullptr, flags)) {
-                prompt();
+            const auto visible = ImGui::Begin("console", nullptr, flags);
+            const scope_exit end_window{ImGui::End};
 
-                if (mode == Mode::expanded) {
-                    output();
-                }
+            if (not visible) {
+                return;
             }
 
-            ImGui::End();
+            prompt();
+
+            if (mode == Mode::expanded) {
+                output();
+            }
         }
     };
 

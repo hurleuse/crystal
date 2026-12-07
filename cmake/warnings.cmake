@@ -21,6 +21,7 @@ target_compile_options(
         -Wlogical-op
         -Wuseless-cast
         -Wsuggest-override
+        $<$<COMPILE_LANGUAGE:CXX>:-Woverloaded-virtual=2>
 )
 
 target_link_options(

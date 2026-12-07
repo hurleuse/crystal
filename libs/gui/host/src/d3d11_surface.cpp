@@ -1,3 +1,4 @@
+#include "gui/d3d11/mapping.hpp"
 #include "gui/host/d3d11.hpp"
 
 namespace crystal::gui::host {
@@ -65,7 +66,6 @@ namespace crystal::gui::host {
     Image Direct3D11::pixels() {
         const auto buffer = back_buffer();
         D3D11_TEXTURE2D_DESC description{};
-        D3D11_MAPPED_SUBRESOURCE mapped{};
 
         buffer->GetDesc(&description);
         description.Usage = D3D11_USAGE_STAGING;
@@ -75,7 +75,6 @@ namespace crystal::gui::host {
         const auto staging = d3d11::create<ID3D11Texture2D>(*gpu_.device, &description, nullptr);
 
         gpu_.context->CopyResource(staging.get(), buffer.get());
-        checked<HResult>(gpu_.context->Map(staging.get(), 0u, D3D11_MAP_READ, 0u, &mapped));
 
         Image image{
             .width = description.Width,
@@ -83,15 +82,15 @@ namespace crystal::gui::host {
             .pixels = std::vector<Pixel>(std::size_t{description.Width} * description.Height),
         };
 
-        for (const auto row : std::views::iota(0uz, image.height)) {
-            std::memcpy(
-                &image.pixels[row * image.width],
-                static_cast<const std::byte*>(mapped.pData) + row * mapped.RowPitch,
-                image.width * sizeof(Pixel)
-            );
-        }
-
-        gpu_.context->Unmap(staging.get(), 0u);
+        d3d11::with_mapping(*gpu_.context, *staging, D3D11_MAP_READ, [&](const auto& mapped) {
+            for (const auto row : std::views::iota(0uz, image.height)) {
+                std::memcpy(
+                    &image.pixels[row * image.width],
+                    static_cast<const std::byte*>(mapped.pData) + row * mapped.RowPitch,
+                    image.width * sizeof(Pixel)
+                );
+            }
+        });
 
         return image;
     }

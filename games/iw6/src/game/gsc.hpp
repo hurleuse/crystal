@@ -1,7 +1,5 @@
 #pragma once
 
-#include <experimental/scope>
-
 namespace crystal::gsc {
     struct Level {};
 
@@ -79,19 +77,24 @@ namespace crystal::gsc {
 
     template<std::invocable<const game::ScrString*, std::int32_t> F>
     decltype(auto) with_strings(const std::span<const std::string> texts, F&& use) {
-        const auto held = texts
-            | std::views::transform([](const std::string& text) {
-                return game::sl_get_string(text.c_str(), 0u);
-            })
-            | std::ranges::to<std::vector>();
+        std::vector<game::ScrString> held{};
+        std::vector<std::uint32_t> lengths{};
+        held.reserve(texts.size());
+        lengths.reserve(texts.size());
 
-        const std::experimental::scope_exit release{[&] {
-            for (const auto& [text, string] : std::views::zip(texts, held)) {
-                game::sl_remove_ref_to_string_of_size(string, static_cast<std::uint32_t>(text.size() + 1uz));
+        const scope_exit release{[&] {
+            for (const auto [string, length] : std::views::zip(held, lengths)) {
+                game::sl_remove_ref_to_string_of_size(string, length);
             }
         }};
 
-        return std::invoke(std::forward<F>(use), held.data(), static_cast<std::int32_t>(held.size()));
+        for (const auto& text : texts) {
+            const auto piece = CStringView{text}.first_piece();
+            held.push_back(game::sl_get_string(piece.c_str(), 0u));
+            lengths.push_back(static_cast<std::uint32_t>(piece.size() + 1uz));
+        }
+
+        return std::invoke(std::forward<F>(use), std::as_const(held).data(), static_cast<std::int32_t>(held.size()));
     }
 
     template<typename T>
@@ -106,6 +109,8 @@ namespace crystal::gsc {
             push(reflect::enum_name(value).value());
         } else if constexpr (std::floating_point<T>) {
             game::scr_add_float(static_cast<float>(value));
+        } else if constexpr (std::convertible_to<const T&, CStringView>) {
+            game::scr_add_string(CStringView{value}.first_piece().c_str());
         } else if constexpr (std::convertible_to<const T&, std::string_view>) {
             game::scr_add_string(std::string{std::string_view{value}}.c_str());
         } else if constexpr (reflect::SpecializationOf<T, ^^std::optional>) {
@@ -125,10 +130,10 @@ namespace crystal::gsc {
             game::scr_make_array();
 
             template for (constexpr auto member : reflect::fields<T>) {
-                constexpr auto name = std::meta::identifier_of(member);
+                constexpr auto name = CStringView::static_copy(std::meta::identifier_of(member));
                 push(value.[: member :]);
 
-                const auto key = game::sl_get_string(std::define_static_string(name), 0u);
+                const auto key = game::sl_get_string(name.c_str(), 0u);
                 game::scr_add_array_string_indexed(key);
                 game::sl_remove_ref_to_string_of_size(key, static_cast<std::uint32_t>(name.size() + 1uz));
             }

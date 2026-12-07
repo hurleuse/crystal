@@ -20,8 +20,8 @@ namespace crystal {
                 .described = [](const std::string_view name) {
                     return name == "fov" ? std::vector<std::string>{"65", "default 65"} : std::vector<std::string>{};
                 },
-                .run = [this](const std::string_view line) {
-                    ran.emplace_back(line);
+                .run = [this](const CStringView line) {
+                    ran.emplace_back(line.c_str());
                 },
             }};
 

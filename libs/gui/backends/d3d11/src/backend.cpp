@@ -1,6 +1,7 @@
 #include <imgui_impl_dx11.h>
 
 #include "gui/d3d11/backend.hpp"
+#include "gui/d3d11/mapping.hpp"
 #include "shaders.hpp"
 
 namespace crystal::gui::d3d11 {
@@ -289,9 +290,9 @@ namespace crystal::gui::d3d11 {
         Ptr<ID3DDeviceContextState> previous{};
 
         gpu.context->SwapDeviceContextState(gpu.isolated.get(), std::out_ptr(previous));
+        const scope_exit restore{[&] noexcept { gpu.context->SwapDeviceContextState(previous.get(), nullptr); }};
         gpu.immediate.OMSetRenderTargets(1u, &target, nullptr);
         ImGui_ImplDX11_RenderDrawData(&frame);
-        gpu.context->SwapDeviceContextState(previous.get(), nullptr);
     }
 
     void Backend::capture() {
@@ -352,14 +353,12 @@ namespace crystal::gui::d3d11 {
         auto& context = gpu.immediate;
         auto* const constants = gpu.constants.get();
 
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        checked<HResult>(context.Map(constants, 0u, D3D11_MAP_WRITE_DISCARD, 0u, &mapped));
+        with_mapping(context, *constants, D3D11_MAP_WRITE_DISCARD, [&](const auto& mapped) {
+            std::visit([&]<typename T>(const T& shape) {
+                std::construct_at(static_cast<T*>(mapped.pData), shape);
+            }, effect);
+        });
 
-        std::visit([&]<typename T>(const T& shape) {
-            std::construct_at(static_cast<T*>(mapped.pData), shape);
-        }, effect);
-
-        context.Unmap(constants, 0u);
         context.PSSetShader(gpu.painters[effect.index()].get(), nullptr, 0u);
         context.PSSetConstantBuffers(0u, 1u, &constants);
         bind(context, {nullptr, gpu.levels[1uz].view.get(), gpu.levels.front().view.get()});

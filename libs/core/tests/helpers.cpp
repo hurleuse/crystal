@@ -2,7 +2,36 @@ namespace crystal {
     namespace {
         constinit int depth{};
 
+        static_assert(not std::copy_constructible<ScopedValue<int>> and not std::move_constructible<ScopedValue<int>>);
+        static_assert([] {
+            int value = 1;
+            {
+                const ScopedValue outer{value, 2};
+                {
+                    const ScopedValue inner{value, 3};
+                }
+
+                if (value != 2) {
+                    return false;
+                }
+            }
+
+            return value == 1;
+        }());
+
         struct Helpers : testing::Suite<Helpers> {
+            static void a_scope_exit_runs_once_after_transfer_and_can_be_released() {
+                int calls{};
+                {
+                    scope_exit first{[&] noexcept { ++calls; }};
+                    const auto last = std::move(first);
+                    scope_exit cancelled{[&] noexcept { ++calls; }};
+                    cancelled.release();
+                }
+
+                testing::expect_equal(calls, 1);
+            }
+
             static void a_value_equal_to_the_original_is_erased_and_another_is_kept() {
                 std::map<std::string, int> edits{{"fov", 90}};
 

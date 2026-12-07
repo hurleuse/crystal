@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/cstring_view.hpp"
+
 namespace crystal {
     [[nodiscard]] inline std::string narrow(const std::wstring_view text) {
         return std::filesystem::path{text}.string();
@@ -50,8 +52,16 @@ namespace crystal {
         return line.size() <= limit ? std::string{line} : std::string{line.substr(0uz, limit)} + "...";
     }
 
-    constexpr void copy_terminated(const std::span<char> buffer, const std::string_view text) {
-        *std::ranges::copy(text | std::views::take(buffer.size() - 1uz), buffer.begin()).out = '\0';
+    constexpr CStringView copy_terminated(const std::span<char> buffer, const std::string_view text) {
+        if (buffer.empty()) {
+            return {};
+        }
+
+        const auto count = std::min(text.size(), buffer.size() - 1uz);
+        std::char_traits<char>::move(buffer.data(), text.data(), count);
+        buffer[count] = '\0';
+
+        return *CStringView::from_terminated(buffer.first(count + 1uz));
     }
 
     [[nodiscard]] constexpr std::string_view trimmed(const std::string_view text) {

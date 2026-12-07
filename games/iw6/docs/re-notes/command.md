@@ -7,6 +7,10 @@ facet, named after the command, and its parameter type picks the kind: `command:
 - **There are two command lists.** `cmd_functions` (`0x14467E3C8`) with `cmd_args` (`0x14467E270`) and
   `sv_cmd_functions` (`0x1446813F8`) with `sv_cmd_args` (`0x14467E320`). A node is `cmd_function_s` (next, name,
   function) in storage the caller owns, and `Cmd_AddCommandInternal` ignores a name that is already listed.
+- **The overlay can borrow names for a dvar lookup.** Completion names and submitted history entries have a
+  final NUL when the overlay calls IW6. A console command queued for the main thread needs its own copy.
+  In a live check, completion showed the value and limits of `cg_fov`, submitting it logged its value,
+  and an `echo` followed by a private `map` command ran in order.
 - **A server command is a console command whose function is `Cbuf_AddServerText_f`.** That function (`0x14043C2D0`)
   is empty and only compared by address: `Cmd_ExecuteSingleCommand` then calls `SV_WaitServer`, tokenises the text
   again into `sv_cmd_args` and runs the entry of the same name in the server list.

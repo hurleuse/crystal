@@ -268,14 +268,15 @@ def list_wrapping(source):
     "naming",
     "Types, concepts and template parameters are PascalCase; functions, variables, namespaces and enumerators are snake_case.",
     bad=("struct some_options {};", "namespace Tools {}", "template<typename value>\nvoid f();", "const auto someTotal = 1;", "enum class Fate {\n    Keep,\n};", "void doWork() {\n}"),
-    good=("struct SomeOptions {};", "namespace tools {}", "template<typename Value, auto Install>\nvoid f();", "const auto some_total = 1;", "enum class Fate {\n    keep,\n    drop = 2,\n};", "struct Imports {\n    static HWND CreateWindowExA() {\n    }\n};", "struct Row {\n    Row() {\n    }\n};"),
+    good=("struct SomeOptions {};", "namespace tools {}", "template<typename Value, auto Install>\nvoid f();", "const auto some_total = 1;", "enum class Fate {\n    keep,\n    drop = 2,\n};", "struct Imports {\n    static HWND CreateWindowExA() {\n    }\n};", "struct [[nodiscard]] Row {\n    constexpr Row() {}\n    constexpr operator View() const {}\n};"),
 )
 def naming(source):
     joined = "\n".join(source.code)
     line_of = lambda position: joined.count("\n", 0, position) + 1
-    types = set(re.findall(r"\b(?:struct|class|union)\s+(?:alignas\([^)]*\)\s*)?([A-Za-z_]\w*)", joined))
+    type_attributes = r"(?:(?:alignas\([^)]*\)|\[\[[^\]]*\]\])\s*)*"
+    types = set(re.findall(r"\b(?:struct|class|union)\s+" + type_attributes + r"([A-Za-z_]\w*)", joined))
 
-    for match in re.finditer(r"\b(struct|class|union|concept|enum(?:\s+class)?)\s+(?:alignas\([^)]*\)\s*)?([a-z_]\w*)\s*(?:final\s*)?[:{=;]", joined):
+    for match in re.finditer(r"\b(struct|class|union|concept|enum(?:\s+class)?)\s+" + type_attributes + r"([a-z_]\w*)\s*(?:final\s*)?[:{=;]", joined):
         if match.group(2) not in ("std", "glz") and not joined[match.end() - 1:match.end() + 1] == "::":
             yield line_of(match.start()), f"{match.group(2)} is a type: PascalCase"
 
@@ -306,6 +307,9 @@ def naming(source):
     definition = r"^(?![ \t]*(?:struct|class|union|template|requires|using|if|for|while|switch)\b)[ \t]*(?:\[\[[^\]]*\]\][ \t]*)?(?:(?:static|constexpr|consteval|inline|virtual|explicit|friend)[ \t]+)*(?:[\w:<>,*&]+[ \t]+)+[*&]*([A-Za-z_]\w*)[ \t]*\((?!\*)[^;{}]*\)[^;{}]*\{"
     for match in re.finditer(definition, joined, re.M):
         name = match.group(1)
+        if re.search(r"\boperator\s+$", joined[match.start():match.start(1)]):
+            continue
+
         inside_imports = any(start < match.start() < end for start, end in imports)
         if re.search(r"[A-Z]", name) and name not in types and not inside_imports and not re.match(r"\s*(return|new|else|co_return)\b", match.group(0)):
             yield line_of(match.start(1)), f"{name} is a function: snake_case"

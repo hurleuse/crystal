@@ -53,6 +53,6 @@
 #include "core/lockable.hpp"
 #include "core/mailbox.hpp"
 #include "core/scheduler.hpp"
-#include "core/scoped_value.hpp"
+#include "core/scope.hpp"
 #include "core/stopwatch.hpp"
 #include "core/vector.hpp"

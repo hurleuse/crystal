@@ -104,9 +104,9 @@ namespace crystal::reflect {
 
     template<typename T, typename Visit>
     constexpr void for_each_field(Visit&& visit) {
-        static constexpr auto [...index] = std::make_index_sequence<fields<T>.size()>{};
-
-        (visit.template operator()<fields<T>[index]>(), ...);
+        template for (constexpr auto field : fields<T>) {
+            visit.template operator()<field>();
+        }
     }
 
     template<typename T, typename Map>

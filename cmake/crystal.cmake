@@ -4,6 +4,8 @@ include(warnings)
 # One linker for everyone: the order of a mod's components is the order it lays their sections out in.
 find_program(lld ld.lld REQUIRED)
 
+set(CRYSTAL_CONSTEXPR_OPS_LIMIT 67108864 CACHE STRING "Maximum GCC operations in one C++ constant evaluation")
+
 # The language, the warnings and the precompiled prelude of every target built from the repository's own code.
 function(crystal_target target)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "PRELUDE")
@@ -20,7 +22,8 @@ function(crystal_target target)
     target_compile_options(
         ${target}
         PRIVATE
-            -freflection
+            $<$<COMPILE_LANGUAGE:CXX>:-freflection>
+            $<$<COMPILE_LANGUAGE:CXX>:-fconstexpr-ops-limit=${CRYSTAL_CONSTEXPR_OPS_LIMIT}>
             -fpch-preprocess
     )
 

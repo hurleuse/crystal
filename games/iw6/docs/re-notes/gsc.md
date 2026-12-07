@@ -20,6 +20,10 @@ call them by name. `gsc::call(self, "<script>::<function>", arguments...)` goes 
 - **A struct is pushed as an array keyed by member name.** `Scr_AddArrayStringIndexed` (`0x14047B770`) adds the value
   on top of the stack to the array under a string key. The array takes its own reference to the key
   (`GetNewVariableIndexInternal3`), so the reference `SL_GetString` gave is released afterwards, as for a notify.
+- **Text passed to `Scr_AddString` ends at the first NUL.** The C++ bridge passes terminated storage directly.
+  A counted slice of a larger string needs a terminated copy so the engine stops at the slice boundary.
+  For interned player-data path keys, the release size is the byte length of the prefix passed to `SL_GetString`
+  plus its terminator. The bridge saves that size with the handle before handing the keys to a caller.
 - **A builtin call is an index into a table.** Bytecode carries a 16-bit id and `VM_Execute` calls
   `g_scr_func_table[id - 1]` (`0x14481C780`, 605 slots) or `g_scr_meth_table[id - 0x8000]` (`0x14481DA70`, 1070
   slots) with no range check. The engine has no names for them; the names are gsc-tool's `iw6_pc` tables.

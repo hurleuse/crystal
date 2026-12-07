@@ -38,6 +38,17 @@ its tests from `tests/`. A third-party dependency is a module under `cmake/depen
 includes: what only one game needs is fetched only when that game is configured, and nothing is built for a target
 that does not need it. Executables are linked with `ld.lld`, which the configure step asks for.
 
+First-party C++ targets use GCC reflection and allow 67,108,864 operations per constant evaluation. Set
+`-DCRYSTAL_CONSTEXPR_OPS_LIMIT=<number>` at configure time to adjust the budget for large reflected tables.
+
+`core/cstring_view.hpp` provides narrow and wide views of null-terminated text. A suffix keeps its terminator.
+A counted slice returns an ordinary string view. Use `from_terminated` to check a buffer including its final NUL,
+and `static_copy` to give text computed at compile time static storage. Sized input preserves embedded NULs.
+Use `first_piece().c_str()` to pass the prefix to a C API or `has_nulls()` to reject truncation.
+
+`core/scope.hpp` exposes the Library Fundamentals TS scope guards and `ScopedValue` for temporarily replacing
+a variable. A moved `scope_exit` transfers its cleanup, and `release()` cancels it.
+
 ## Adding a game
 
 1. `games/<game>/CMakeLists.txt` calls `crystal_mod(<game> VERSION ... PRELUDE ... EMBED ... LINKS ...)` with the

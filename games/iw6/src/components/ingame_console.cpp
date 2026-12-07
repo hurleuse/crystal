@@ -19,8 +19,8 @@ namespace crystal {
             return names | std::ranges::to<std::vector<std::string>>();
         }
 
-        [[nodiscard]] std::vector<std::string> described(const std::string_view name) {
-            const auto* const dvar = game::dvar_find_var(std::string{name}.c_str());
+        [[nodiscard]] std::vector<std::string> described(const CStringView name) {
+            const auto* const dvar = game::dvar_find_var(name.c_str());
 
             if (dvar == nullptr) {
                 return {};
@@ -31,14 +31,12 @@ namespace crystal {
             return {value, formatted("default {}", reset), domain};
         }
 
-        void run(const std::string_view line) {
-            const std::string text{line};
-
-            if (const auto* const dvar = game::dvar_find_var(text.c_str())) {
+        void run(const CStringView line) {
+            if (const auto* const dvar = game::dvar_find_var(line.c_str())) {
                 const auto [value, reset, domain] = dvar::description(*dvar);
                 log::info("{} is \"{}\", default \"{}\", {}", dvar->name, value, reset, domain);
             } else {
-                command::execute(text);
+                command::execute(std::string{line});
             }
         }
 

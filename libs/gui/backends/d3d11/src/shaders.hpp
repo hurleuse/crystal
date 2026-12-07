@@ -80,12 +80,12 @@ namespace crystal::gui::d3d11 {
     }
 
     template<typename T>
-    inline constexpr std::string_view constant_buffer{
-        std::define_static_string("cbuffer Constants : register(b0) {" + cbuffer_fields(^^T) + " };")
-    };
+    inline constexpr auto constant_buffer = CStringView::static_copy(
+        "cbuffer Constants : register(b0) {" + cbuffer_fields(^^T) + " };"
+    );
 
     template<typename T>
-    inline constexpr std::string_view texture_registers{std::define_static_string([] {
+    inline constexpr auto texture_registers = CStringView::static_copy([] {
         std::string text{};
 
         for (const auto [slot, member] : reflect::fields<T> | std::views::enumerate) {
@@ -94,5 +94,5 @@ namespace crystal::gui::d3d11 {
         }
 
         return text;
-    }())};
+    }());
 }

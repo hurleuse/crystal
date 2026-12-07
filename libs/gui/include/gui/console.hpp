@@ -15,10 +15,10 @@ namespace crystal::gui {
             std::function<std::vector<std::string>(std::string_view word)> matching;
 
             // What is shown beside a name that is offered: its value first, then whatever else is worth knowing.
-            std::function<std::vector<std::string>(std::string_view name)> described;
+            std::function<std::vector<std::string>(CStringView name)> described;
 
             // A line that was entered.
-            std::function<void(std::string_view line)> run;
+            std::function<void(CStringView line)> run;
         };
 
         explicit Console(Commands commands, input::Key toggle = ImGuiKey_GraveAccent);
