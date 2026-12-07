@@ -250,6 +250,18 @@ namespace crystal {
         using Value = std::variant<double, std::string>;
         using Edits = std::map<std::string, Value, std::less<>>;
 
+        struct ClassChange {
+            enum class Mode {
+                specific_class,
+                wrap,
+            };
+
+            Mode mode = Mode::specific_class;
+            std::size_t slot = 1uz;
+            std::size_t start = 1uz;
+            std::size_t end = 6uz;
+        };
+
         struct Weapons {
             [[=gui::menu::Caption{"All Weapons"}]] Handling all;
             EquipmentAnimations equipment_animations;
@@ -277,6 +289,7 @@ namespace crystal {
         Bots bots;
         Self self;
         Buttons binds;
+        ClassChange class_change;
         Maps maps;
         Weapons weapons;
         Killstreaks killstreaks;

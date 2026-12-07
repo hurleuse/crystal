@@ -21,7 +21,7 @@ watch_for_class_change() {
             self setclientomnvar("ui_loadout_selected", choice);
         }
 
-        if ((isdefined(self.waitingtoselectclass) && self.waitingtoselectclass) || !allowclasschoice() || showfakeloadout()) {
+        if (!can_pick_class()) {
             continue;
         }
 
@@ -34,6 +34,27 @@ watch_for_class_change() {
             self equip_class(choice);
         }
     }
+}
+
+can_pick_class() {
+    return !(isdefined(self.waitingtoselectclass) && self.waitingtoselectclass) && allowclasschoice() && !showfakeloadout();
+}
+
+equip_next_class(slots) {
+    if (!can_pick_class() || !isdefined(self.pers["class"])) {
+        return;
+    }
+
+    slot = slots[0];
+
+    for (index = 0; index + 1 < slots.size; index++) {
+        if (self.pers["class"] == maps\mp\gametypes\_menus::getclasschoice(slots[index] + 1)) {
+            slot = slots[index + 1];
+            break;
+        }
+    }
+
+    self equip_class(slot);
 }
 
 equip_class(slot) {

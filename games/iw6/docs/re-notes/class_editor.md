@@ -15,6 +15,12 @@ perks), plus an Equip action while in a match (`class_change::equip_class`).
   9 sit at indices 0 to 3 of the 9236-byte (`0x2414`) buffer (`LiveStorage_GetPersistentLoadoutDataBuffer`,
   `0x140446350`, and `SV_GetClientLoadoutDataBuffer`, `0x1404B5F80`), which `GScr_GetCaCPlayerData` (`0x140405870`)
   switches to for class index 6 and up.
+- **The selected class is stored as a script name.** In the stock script dump, `_menus.gsc` adds one to the zero-based
+  `class_select` choice and passes it to `getClassChoice`, which maps choices 1 through 10 to `custom1` through
+  `custom10` and higher choices to team recipes. `giveLoadout` sets `self.class_num` when the loadout is given, so it
+  can still describe the old class while dead or using a remote streak. The class change bind compares the slot names
+  to `self.pers["class"]`, the selection also used by the class menu. It wraps to the first available slot when the
+  selected class is outside the range or at its end, and uses the editor's `inUse` filter for extended slots.
 - **Edits write both sides through the engine's structured-data setter.** `LiveStorage_DataSetInternalStringForDef`
   (`0x140444FC0`) handles strings, enums by name, booleans and integers and brackets every write with the memory-guard
   pair (`0x14017ACE0` / `0x14017AAF0`). Each edit queues a client write on `tasks::main` followed by

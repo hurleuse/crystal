@@ -1,3 +1,4 @@
+#include "components/binds.hpp"
 #include "components/class_editor.hpp"
 #include "components/menu.hpp"
 #include "game/killstreak.hpp"
@@ -7,6 +8,7 @@
 #include "game/player_data.hpp"
 #include "game/string_table.hpp"
 #include "game/weapon.hpp"
+#include "settings.hpp"
 
 namespace crystal {
     namespace {
@@ -62,6 +64,7 @@ namespace crystal {
         constexpr std::string_view specialist_suffix{"_ks"};
         constexpr auto specialist = "Specialist";
         constexpr auto unavailable = "Unavailable";
+        constexpr auto class_slots = player_data::standard.loadouts + player_data::extended.loadouts;
 
         constexpr std::array<std::string_view, 4> reticle_optics{"acog", "reflex", "eotech", "hybrid"};
         constexpr std::array<std::string_view, 3> exclusive_attachment_groups{"rail", "barrel", "underbarrel"};
@@ -153,6 +156,57 @@ namespace crystal {
             const auto name = markup::visible(draft.get<std::string>(draft.path / "name"));
 
             return name.empty() ? numbered("Class", draft.number) : name;
+        }
+
+        [[nodiscard]] gui::menu::Row class_slot_row(
+            std::string title,
+            std::size_t Settings::ClassChange::* const member,
+            const std::vector<gui::menu::Option<std::size_t>>& options
+        ) {
+            const gui::menu::Bound<std::size_t> slot{
+                .get = [member] {
+                    const auto& [change] = settings<Settings::ClassChange>();
+
+                    return std::clamp(change.*member, 1uz, class_slots);
+                },
+                .set = [member](const std::size_t value) {
+                    edit_settings([&](Settings::ClassChange& change) {
+                        change.*member = value;
+                    });
+                },
+            };
+
+            return {std::move(title), gui::menu::choice(slot, options)};
+        }
+
+        [[nodiscard]] std::vector<gui::menu::Row> class_change_rows() {
+            using Change = Settings::ClassChange;
+            auto options = std::views::iota(0uz, class_slots)
+                | std::views::transform([](const std::size_t index) {
+                    return gui::menu::Option{index + 1uz, numbered("Class", index)};
+                })
+                | std::ranges::to<std::vector>();
+
+            if (player_data::has_loadouts()) {
+                for (const auto& loadout : player_data::loadouts()) {
+                    const auto name = markup::visible(player_data::read<std::string>(loadout.path / "name"));
+
+                    if (not name.empty()) {
+                        options[loadout.number].label = formatted("{} - {}", loadout.number + 1uz, name);
+                    }
+                }
+            }
+
+            std::vector rows{setting_row<^^Change::mode>()};
+
+            if (settings<Change>()->mode == Change::Mode::wrap) {
+                rows.push_back(class_slot_row("Start Class", &Change::start, options));
+                rows.push_back(class_slot_row("End Class", &Change::end, options));
+            } else {
+                rows.push_back(class_slot_row("Class", &Change::slot, options));
+            }
+
+            return rows;
         }
 
         template<const NameTable& Source>
@@ -763,6 +817,38 @@ namespace crystal {
                         | joined(", ");
 
                     menu::toast(formatted("^1Not given: {}", names));
+                }
+            };
+
+            struct Binds {
+                [[=binds::Options{class_change_rows}]] static void class_change() {
+                    const auto local = player::local();
+
+                    if (not player::connected(local) or not player_data::has_loadouts()) {
+                        return;
+                    }
+
+                    const auto& [change] = settings<Settings::ClassChange>();
+                    const auto wrapping = change.mode == Settings::ClassChange::Mode::wrap;
+                    const auto first = std::clamp(wrapping ? change.start : change.slot, 1uz, class_slots);
+                    const auto last = std::clamp(wrapping ? change.end : change.slot, 1uz, class_slots);
+                    const auto [low, high] = std::minmax(first, last);
+                    auto slots = player_data::loadouts()
+                        | std::views::transform(&player_data::Loadout::number)
+                        | std::views::filter([low, high](const std::size_t number) {
+                            return low <= number + 1uz and number + 1uz <= high;
+                        })
+                        | std::ranges::to<std::vector>();
+
+                    if (slots.empty()) {
+                        return menu::toast("No Classes Available");
+                    }
+
+                    if (first > last) {
+                        std::ranges::reverse(slots);
+                    }
+
+                    player::call(local, "class_change::equip_next_class", slots);
                 }
             };
         };
