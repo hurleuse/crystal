@@ -17,6 +17,14 @@ menus do.
   player.
 - **`LiveStorage_StatsWriteNeeded` (`0x14044F470`) queues the upload.** Without it the changes last only until the
   stats are read again. `LiveStorage_StatsWriteNotNeeded` (`0x14044F4B0`) clears the same flag.
+- **MP rank and prestige live in more than one place.** `Live_GetRankMP` (`0x140453C20`) converts ranked `experience`
+  through `mp/rankTable.csv` (column 2 `minXP`, column 7 `maxXP`) and `Live_GetPrestigeMP` (`0x140453B70`) reads
+  reserved `prestigeLevel`; `Party_FillInOurMemberInfo`, `Dvar_InfoString` and playercard caches read those two.
+  Stock LUI instead reads `squadMemXP` per squad member (`squadMembers` in ranked, `privateMatchSquadMembers` 0..5 in
+  private) and counts maxed squad members in `Cac.GetPrestigeLevel`. `games/iw6/embedded/custom_scripts/rank_prestige.lua`
+  adds Rank and Prestige buttons next to Clan Tag in Customize Appearance, overrides `Cac.GetPrestigeLevel` to read
+  `prestigeLevel`, forces `force_show_rank` on the Customize Appearance playercard in private matches, and keeps
+  `experience`, `squadMemXP`, `prestige` and `prestigeLevel` written together.
 - **The unlock tables say what to unlock.** Column 3 of `mp/squadunlocktable.csv` names the purchase challenge of
   every weapon, attachment, perk and killstreak, set per squad member under `squadMembers.<n>.challengeState`. Rows
   of `mp/allchallengestable.csv` name a challenge in column 0 and give tier targets in columns 9, 11, … up to 23. The

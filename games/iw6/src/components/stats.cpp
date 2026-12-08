@@ -8,7 +8,6 @@ namespace crystal {
         using player_data::standard;
         using Stat = std::pair<player_data::Path, std::int32_t>;
 
-        constexpr auto squad_members = 10;
         constexpr auto squad_member_xp = 1230080;
         constexpr string_table::Keyed squad_unlocks{"mp/squadunlocktable.csv", 3};
         constexpr auto challenge_tiers = 8;
@@ -51,7 +50,7 @@ namespace crystal {
         void add_squad(std::vector<Stat>& stats) {
             const auto squad = player_data::squad(standard, ranked).value();
 
-            for (const auto index : std::views::iota(0, squad_members)) {
+            for (const auto index : std::views::iota(0, player_data::ranked_squad_members)) {
                 const auto member = squad / index;
 
                 stats.emplace_back(member / "inUse", 1);
@@ -69,6 +68,12 @@ namespace crystal {
                 }
 
                 stats.append_range(challenge(formatted("ch_squad_member{}_purchase", index + 1), 2, 1));
+            }
+
+            const auto private_squad = player_data::squad(standard, private_).value();
+
+            for (const auto index : std::views::iota(0, player_data::private_squad_members)) {
+                stats.emplace_back(private_squad / index / "squadMemXP", squad_member_xp);
             }
         }
 
@@ -91,6 +96,8 @@ namespace crystal {
                         {past_titles / "mw3prestige", 20},
                         {past_titles / "blackops2prestige", 11},
                         {standard / ranked / "unlockPoints", 5000},
+                        {standard / ranked / "experience", squad_member_xp},
+                        {standard / ranked / "prestige", 10},
                     };
 
                     add_squad(stats);

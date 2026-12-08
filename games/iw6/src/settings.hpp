@@ -103,6 +103,7 @@ namespace crystal {
 
         struct Player {
             std::string name;
+            std::optional<std::string> clan_tag;
             int rank;
             int prestige;
             std::optional<Team> team;

@@ -3,12 +3,23 @@
 `games/iw6/src/components/players.cpp` adds the Players menu and keeps a saved slot per map and client number in
 `Settings::maps`; `games/iw6/embedded/custom_scripts/players.gsc` does the team changes on the script side.
 
-- **Name, rank and prestige live in `gclient_s.sess.cs`**, the `clientState_s` the snapshots carry to every client.
-  `ClientUserinfoChanged` (`0x1403CE530`) copies the cleaned userinfo name there (into `sess.newnetname` instead
-  while `level.manualNameChange` holds) and then into `level_bgs.clientinfo`. `setRank` (`PlayerCmd_SetRank`,
-  `0x1403D7250`) writes `rank` and `prestige` and refuses values over 255. The rank scripts call it on connect and on
-  every rank up, and the bot scripts again shortly after a bot's first spawn, so the component reapplies a saved slot
-  after both functions.
+- **Name, clan tag, rank and prestige live in `gclient_s.sess.cs`**, the `clientState_s` the snapshots carry to every
+  client. `ClientUserinfoChanged` (`0x1403CE530`) copies the cleaned userinfo name there (into `sess.newnetname`
+  instead while `level.manualNameChange` holds), copies `ec_usingTag` and `ec_TagText` into `use_elite_clan_tag` and
+  `elite_clan_tag_text` (snapshots copy up to four characters into `clientInfo_t.elite_clan_tag_text`), and updates
+  `level_bgs.clientinfo`. `setRank` (`PlayerCmd_SetRank`, `0x1403D7250`) writes `rank` and `prestige` and refuses
+  values over 255. The rank scripts call it on connect and on every rank up — in non-matchmaking games `_rank.gsc`
+  passes `(0, 0)` — and the bot scripts again shortly after a bot's first spawn. The component reapplies a saved slot
+  after both functions; without a saved slot, the local human player keeps `Live_GetRankMP` (`0x140453C20`) and
+  `Live_GetPrestigeMP` (`0x140453B70`) in MP and their current `GamerProfile` clan tag across `ClientUserinfoChanged`.
+- **`NET_IsLocalAddress` returns true for bots (`NA_BOT`, 0) as well as `NA_LOOPBACK` (2)**, so `sess.local_client`
+  holds for bots too. Telling the local human player apart on the server checks `svs.clients[i]` for
+  `remote_address.type == loopback` and `test_client == none`.
+- **Editing the local player's clan tag, rank or prestige syncs back to persistent storage.** Clan tag edits call
+  `GamerProfile_SetUsingEliteClanTag` (`0x140318840`), `GamerProfile_SetClanName` (`0x1403185C0`) and
+  `GamerProfile_UpdateProfileAndSaveIfNeeded` (`0x1403188D0`, misnamed `Live_GetXuid` in the PC dump) on the main
+  thread; rank and prestige edits update `experience`, `squadMemXP`, `prestige` and reserved `prestigeLevel` in
+  persistent data so Customize Appearance, the lobby and future matches stay in sync.
 - **`G_RunFrame` owns the thread's `bgs_t` pointer.** It stores the server's `bgs_t` at offset 16 of the thread's TLS
   block on entry and clears it on exit; `player_die` dereferences it through `BG_SetConditionValue`, so killing from
   outside that window crashes. `Scr_RunCurrentThreads` (`0x14047D3B0`) is called only inside it, three times per frame,

@@ -35,6 +35,50 @@ namespace crystal {
                 testing::expect(saved.size() > 2uz, "settings in the file");
                 testing::expect_equal(files::read("config.json").value(), saved);
             }
+
+            static void player_clan_tag_round_trips_and_defaults_to_unset_when_absent() {
+                config::Stored<Settings> stored{"config.json"};
+
+                stored.edit([](Settings::Maps& maps) {
+                    maps["mp_prisonbreak"].players[0] = {
+                        .name = "Ghost",
+                        .clan_tag = "IW6",
+                        .rank = 59,
+                        .prestige = 10,
+                        .team = Settings::Team::allies,
+                        .location = {},
+                    };
+                    maps["mp_prisonbreak"].players[1] = {
+                        .name = "Bot",
+                        .clan_tag = std::string{},
+                        .rank = 0,
+                        .prestige = 0,
+                        .team = Settings::Team::axis,
+                        .location = {},
+                    };
+                });
+
+                stored.sync();
+
+                const config::Stored<Settings> reread{"config.json"};
+                const auto& [maps] = reread.view<Settings::Maps>();
+                const auto& map = maps.at("mp_prisonbreak");
+
+                testing::expect_equal(map.players[0]->clan_tag.value(), std::string{"IW6"});
+                testing::expect_equal(map.players[1]->clan_tag.value(), std::string{});
+
+                files::write(
+                    "legacy.json",
+                    R"({"maps":{"mp_prisonbreak":{"players":[{"name":"Old","rank":5,"prestige":2,"location":{"origin":[0,0,0],"angles":[0,0,0]}}]}}})"
+                );
+
+                const config::Stored<Settings> legacy{"legacy.json"};
+                const auto& [legacy_maps] = legacy.view<Settings::Maps>();
+                const auto& old_player = legacy_maps.at("mp_prisonbreak").players[0];
+
+                testing::expect(old_player.has_value(), "legacy player parsed");
+                testing::expect(not old_player->clan_tag.has_value(), "missing clan_tag stays unset");
+            }
         };
     }
 }

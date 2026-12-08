@@ -3,6 +3,7 @@
 #include "game/gsc.hpp"
 #include "game/keys.hpp"
 #include "game/player.hpp"
+#include "game/string_table.hpp"
 
 namespace crystal::player_data {
     using AnyValue = std::variant<std::string, std::int32_t, bool>;
@@ -156,6 +157,83 @@ namespace crystal::player_data {
                 write_to({path.store.server(client), path.store.size}, path, text);
             });
         }
+    }
+
+    inline void write_reserved(const game::StatsGroup group, std::string name, const std::int32_t value) {
+        tasks::main.once([group, name, value] {
+            if (const auto buffer = client_buffer(standard)) {
+                game::live_storage_player_data_set_reserved_int(buffer->data, name.c_str(), value, nullptr, group);
+                game::live_storage_stats_write_needed(keys::local_client);
+            }
+        });
+
+        if (const auto local = player::local(); player::connected(local)) {
+            player::order(local, [group, name = std::move(name), value](game::Gentity& self) {
+                const auto client = static_cast<std::int32_t>(player::number(self));
+
+                game::live_storage_player_data_set_reserved_int(
+                    standard.server(client),
+                    name.c_str(),
+                    value,
+                    nullptr,
+                    group
+                );
+            });
+        }
+    }
+
+    inline constexpr auto ranked_squad_members = 10;
+    inline constexpr auto private_squad_members = 6;
+
+    [[nodiscard]] inline std::int32_t rank_xp(const std::int32_t rank) {
+        constexpr string_table::Keyed table{"mp/rankTable.csv", 0};
+        const auto max_rank = from_decimal<std::int32_t>(string_table::value(table, "maxrank", 1).value()).value();
+        const auto clamped = std::clamp(rank, 0, max_rank);
+        const auto column = clamped == max_rank ? 7 : 2;
+
+        return from_decimal<std::int32_t>(string_table::value(table, decimal(clamped), column).value()).value();
+    }
+
+    inline void sync_rank_in(game::StructuredDataBuffer buffer, const std::string& xp) {
+        using enum game::StatsGroup;
+
+        write_to(buffer, standard / ranked / "experience", xp);
+
+        const auto ranked_squad = squad(standard, ranked).value();
+
+        for (const auto index : std::views::iota(0, ranked_squad_members)) {
+            write_to(buffer, ranked_squad / index / "squadMemXP", xp);
+        }
+
+        const auto private_squad = squad(standard, private_).value();
+
+        for (const auto index : std::views::iota(0, private_squad_members)) {
+            write_to(buffer, private_squad / index / "squadMemXP", xp);
+        }
+    }
+
+    inline void sync_rank(const std::int32_t rank) {
+        tasks::main.once([rank] {
+            if (const auto buffer = client_buffer(standard)) {
+                sync_rank_in(*buffer, decimal(rank_xp(rank)));
+                game::live_storage_stats_write_needed(keys::local_client);
+            }
+        });
+
+        if (const auto local = player::local(); player::connected(local)) {
+            player::order(local, [rank](game::Gentity& self) {
+                const auto client = static_cast<std::int32_t>(player::number(self));
+
+                sync_rank_in({standard.server(client), standard.size}, decimal(rank_xp(rank)));
+            });
+        }
+    }
+
+    inline void sync_prestige(const std::int32_t prestige) {
+        using enum game::StatsGroup;
+
+        write_reserved(ranked, "prestigeLevel", prestige);
+        write(standard / ranked / "prestige", prestige);
     }
 
     inline void assign(const Path& path, const std::int32_t value) {

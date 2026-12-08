@@ -1,6 +1,8 @@
 #include "components/menu.hpp"
+#include "game/keys.hpp"
 #include "game/level.hpp"
 #include "game/player.hpp"
+#include "game/player_data.hpp"
 #include "settings.hpp"
 
 namespace crystal {
@@ -21,8 +23,56 @@ namespace crystal {
         constexpr auto clearance = 16.0f;
         constexpr auto scenery_mask = 0x80A831;
         constexpr auto name_limit = sizeof(game::ClientState::name) - 1uz;
+        constexpr auto clan_tag_limit = sizeof(game::ClientInfo::elite_clan_tag_text) - 1uz;
         constexpr gui::menu::Range ranks{0.0f, 59.0f, 1.0f};
         constexpr gui::menu::Range prestiges{0.0f, 10.0f, 1.0f};
+
+        [[nodiscard]] bool is_local_human(const std::size_t client) {
+            if (client >= game::max_clients) {
+                return false;
+            }
+
+            const auto& entry = game::svs.get()->clients[client];
+
+            return entry.header.netchan.remote_address.type == game::Netadrtype::loopback
+                and entry.test_client == game::TestClientType::none;
+        }
+
+        [[nodiscard]] bool is_mp() {
+            return game::live_storage_get_stats_group_for_game_mode() != game::StatsGroup::coop;
+        }
+
+        void apply_clan_tag(game::ClientState& state, const std::string_view tag) {
+            if (tag.empty()) {
+                state.elite_clan_tag_text[0] = '\0';
+                state.use_elite_clan_tag = std::to_underlying(game::ClanTagStyle::none);
+
+                return;
+            }
+
+            const auto unchanged = state.elite_clan_tag_text == tag
+                and state.use_elite_clan_tag != std::to_underlying(game::ClanTagStyle::none);
+
+            copy_terminated(state.elite_clan_tag_text, tag);
+
+            if (not unchanged) {
+                state.use_elite_clan_tag = std::to_underlying(game::ClanTagStyle::plain);
+            }
+        }
+
+        void sync_clan_tag(const std::size_t client, std::string tag) {
+            tasks::main.once([client, tag = std::move(tag)] {
+                game::gamer_profile_set_using_elite_clan_tag(keys::local_client, false);
+                game::gamer_profile_set_clan_name(keys::local_client, tag.c_str());
+                game::gamer_profile_update_profile_and_save_if_needed(keys::local_client);
+
+                if (const std::string stored = game::gamer_profile_get_clan_name(keys::local_client); stored != tag) {
+                    player::order(client, [stored](game::Gentity& player) {
+                        apply_clan_tag(player.client->sess.cs, stored);
+                    });
+                }
+            });
+        }
 
         [[nodiscard]] std::optional<Settings::Player> saved(const std::size_t client) {
             return saved_on_map([client](const Settings::Map& map) {
@@ -32,9 +82,11 @@ namespace crystal {
 
         [[nodiscard]] Settings::Player recorded(const game::Gclient& client) {
             const auto& state = client.sess.cs;
+            const auto tagged = state.use_elite_clan_tag != std::to_underlying(game::ClanTagStyle::none);
 
             return {
                 .name = state.name,
+                .clan_tag = tagged ? std::string{state.elite_clan_tag_text} : std::string{},
                 .rank = state.rank,
                 .prestige = state.prestige,
                 .team = reflect::enum_value<Settings::Team>(reflect::enum_name(state.team).value()),
@@ -47,14 +99,13 @@ namespace crystal {
 
         void restore(game::ClientState& state, const Settings::Player& player) {
             copy_terminated(state.name, player.name);
+
+            if (player.clan_tag) {
+                apply_clan_tag(state, *player.clan_tag);
+            }
+
             state.rank = player.rank;
             state.prestige = player.prestige;
-        }
-
-        void reload(const std::size_t client) {
-            if (const auto record = saved(client)) {
-                restore(player::entity(client).client->sess.cs, *record);
-            }
         }
 
         [[nodiscard]] Vector feet(const game::Gentity& player) {
@@ -113,21 +164,51 @@ namespace crystal {
             {"Look At", face, eyes, Target::crosshair},
         });
 
-        template<typename Shown, typename T>
+        template<typename Shown, typename T, typename Sync = void (*)(const T&)>
         [[nodiscard]] gui::menu::Bound<Shown> edited(
             const std::size_t client,
             const std::shared_ptr<Settings::Player>& shown,
-            T Settings::Player::* const field
+            T Settings::Player::* const field,
+            Sync sync = nullptr
         ) {
             return {
                 .get = [shown, field] {
                     return (*shown).*field;
                 },
-                .set = [client, shown, field](const T& value) {
+                .set = [client, shown, field, sync](const T& value) {
                     (*shown).*field = value;
                     player::order(client, [record = *shown](game::Gentity& player) {
                         restore(player.client->sess.cs, record);
                     });
+
+                    if (sync != nullptr and is_local_human(client) and is_mp()) {
+                        sync(value);
+                    }
+                },
+            };
+        }
+
+        [[nodiscard]] gui::menu::Bound<std::string> edited_clan_tag(
+            const std::size_t client,
+            const std::shared_ptr<Settings::Player>& shown
+        ) {
+            return {
+                .get = [shown] {
+                    return shown->clan_tag.value_or("");
+                },
+                .set = [client, shown](const std::string& value) {
+                    if (shown->clan_tag == value) {
+                        return;
+                    }
+
+                    shown->clan_tag = value;
+                    player::order(client, [tag = value](game::Gentity& player) {
+                        apply_clan_tag(player.client->sess.cs, tag);
+                    });
+
+                    if (is_local_human(client)) {
+                        sync_clan_tag(client, value);
+                    }
                 },
             };
         }
@@ -160,8 +241,21 @@ namespace crystal {
                     game::sv_kick_client_num(player.s.number, "EXE_PLAYERKICKED");
                 })}},
                 {"Rename", gui::menu::Text{edited<std::string>(client, shown, &Settings::Player::name), name_limit}},
-                {"Rank", gui::menu::Slider{edited<float>(client, shown, &Settings::Player::rank), ranks}},
-                {"Prestige", gui::menu::Slider{edited<float>(client, shown, &Settings::Player::prestige), prestiges}},
+                {"Clan Tag", gui::menu::Text{edited_clan_tag(client, shown), clan_tag_limit}},
+                {
+                    "Rank",
+                    gui::menu::Slider{
+                        edited<float>(client, shown, &Settings::Player::rank, player_data::sync_rank),
+                        ranks,
+                    },
+                },
+                {
+                    "Prestige",
+                    gui::menu::Slider{
+                        edited<float>(client, shown, &Settings::Player::prestige, player_data::sync_prestige),
+                        prestiges,
+                    },
+                },
             }));
 
             if (shown->team) {
@@ -202,12 +296,40 @@ namespace crystal {
 
                 static void player_cmd_set_rank(const auto next, const game::ScrEntref reference) {
                     next();
-                    reload(reference.number);
+
+                    const auto client = static_cast<std::size_t>(reference.number);
+
+                    if (const auto record = saved(client)) {
+                        restore(player::entity(client).client->sess.cs, *record);
+                    } else if (is_local_human(client) and is_mp()) {
+                        auto& state = player::entity(client).client->sess.cs;
+                        state.rank = game::live_get_rank_mp(keys::local_client);
+                        state.prestige = game::live_get_prestige_mp(keys::local_client);
+                    }
                 }
 
-                static void client_userinfo_changed(const auto next, const std::int32_t client) {
+                static void client_userinfo_changed(const auto next, const std::int32_t client_num) {
                     next();
-                    reload(static_cast<std::size_t>(client));
+
+                    const auto client = static_cast<std::size_t>(client_num);
+                    const auto record = saved(client);
+
+                    if (record) {
+                        restore(player::entity(client).client->sess.cs, *record);
+                    }
+
+                    if (is_local_human(client) and (not record or not record->clan_tag)) {
+                        auto& state = player::entity(client).client->sess.cs;
+                        const auto style = game::gamer_profile_get_using_elite_clan_tag(keys::local_client);
+
+                        state.use_elite_clan_tag = std::to_underlying(style);
+                        copy_terminated(
+                            state.elite_clan_tag_text,
+                            style == game::ClanTagStyle::none
+                                ? ""
+                                : game::gamer_profile_get_elite_clan_tag_text(keys::local_client)
+                        );
+                    }
                 }
             };
 

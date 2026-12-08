@@ -1006,10 +1006,15 @@ namespace crystal::game {
     inline constexpr Symbol<const char*(std::int32_t)> gamer_profile_get_clan_name{0x140316D00};
     inline constexpr Symbol<const char*(std::int32_t)> gamer_profile_get_elite_clan_tag_text{0x140316F50};
     inline constexpr Symbol<ClanTagStyle(std::int32_t)> gamer_profile_get_using_elite_clan_tag{0x1403171E0};
+    inline constexpr Symbol<void(std::int32_t, const char*)> gamer_profile_set_clan_name{0x1403185C0};
+    inline constexpr Symbol<void(std::int32_t, bool)> gamer_profile_set_using_elite_clan_tag{0x140318840};
+    inline constexpr Symbol<void(std::int32_t)> gamer_profile_update_profile_and_save_if_needed{0x1403188D0};
     inline constexpr Symbol<void()> gamer_profile_update_system_dvars{0x140319390};
     inline constexpr Span gamer_profile_safe_area_copy{Address{0x1403193F8}, Address{0x14031943E}};
 
     inline constexpr Symbol<const char*(std::int32_t)> live_get_local_client_name{0x1405464A0};
+    inline constexpr Symbol<std::int32_t(std::int32_t)> live_get_prestige_mp{0x140453B70};
+    inline constexpr Symbol<std::int32_t(std::int32_t)> live_get_rank_mp{0x140453C20};
     inline constexpr Symbol<const IwSteamClient*> live_steam_client{0x147C8CFF0};
     inline constexpr Symbol<
         std::int32_t(const ScrString*, std::int32_t, const StructuredDataBuffer*, StatsGroup, const char*, std::uint32_t)
