@@ -189,24 +189,31 @@ namespace crystal {
                     }
                 )};
             } else if constexpr (std::same_as<T, game::XModel*>) {
-                const auto pick = [value, title = label(cell)](const std::string& name) {
+                auto pick = [value, title = label(cell)](const std::string& name) {
                     value.set(name);
                     menu::toast(formatted("{} Set to {}", title, name));
                 };
 
-                return gui::menu::Submenu{[value, pick, stock = std::get<std::string>(cell.original)] {
-                    std::vector<gui::menu::Row> rows{
-                        {formatted("Stock ({})", stock), gui::menu::Action{std::bind_front(pick, stock)}},
+                return gui::menu::Submenu{.open = [value, pick = std::move(pick), stock = std::get<std::string>(cell.original)] {
+                    std::vector<gui::menu::Row> rows{};
+                    rows.emplace_back(
+                        formatted("Stock ({})", stock),
+                        gui::menu::Action{.run = std::bind_front(pick, stock)}
+                    );
+
+                    rows.append_range(
+                        gui::menu::prefix_tree(
+                            assets::loaded<game::XModel>(game::XAssetType::xmodel)
+                                | std::views::transform(&game::XModel::name)
+                                | std::ranges::to<std::vector<std::string>>(),
+                            pick
+                        ) | std::views::as_rvalue
+                    );
+
+                    return gui::menu::Page{
+                        .title = std::get<std::string>(value.get()),
+                        .rows = std::move(rows),
                     };
-
-                    rows.append_range(gui::menu::prefix_tree(
-                        assets::loaded<game::XModel>(game::XAssetType::xmodel)
-                            | std::views::transform(&game::XModel::name)
-                            | std::ranges::to<std::vector<std::string>>(),
-                        pick
-                    ));
-
-                    return gui::menu::Page{std::get<std::string>(value.get()), std::move(rows)};
                 }};
             } else {
                 const auto base = std::get<double>(cell.original);
@@ -286,8 +293,14 @@ namespace crystal {
             return table;
         }();
 
+        struct Stock {
+            const void* root;
+            std::string name;
+            std::vector<Value> values;
+        };
+
         auto factor = (factors | index_of(1.0)).value();
-        Guarded<std::map<std::pair<const void*, std::string>, std::vector<Value>>> stocks{};
+        Guarded<std::vector<Stock>> stocks{};
 
         [[nodiscard]] std::string named_after(const auto* const root) {
             return localize::displayed(localize::text(root->sz_display_name)).value_or(root->name);
@@ -323,16 +336,29 @@ namespace crystal {
                 place<Self>(cells, root, "", {}, {});
 
                 if constexpr (requires { Self::overrides(root); }) {
-                    cells.append_range(Self::overrides(root));
+                    cells.append_range(Self::overrides(root) | std::views::as_rvalue);
                 }
 
-                stocks.with([&](auto& cached) {
+                stocks.with([&](std::vector<Stock>& cached) {
                     const auto current = cells | std::views::transform([](const Cell& cell) {
                         return cell.field->read(cell);
                     });
-                    const auto [stock, _] = cached.try_emplace({&root, root.name}, std::from_range, current);
 
-                    for (auto&& [cell, original] : std::views::zip(cells, stock->second)) {
+                    auto stock = std::ranges::find(cached, static_cast<const void*>(&root), &Stock::root);
+
+                    if (stock == cached.end()) {
+                        cached.push_back({
+                            .root = &root,
+                            .name = root.name,
+                            .values = current | std::ranges::to<std::vector>(),
+                        });
+                        stock = std::prev(cached.end());
+                    } else if (stock->name != root.name) {
+                        stock->name = root.name;
+                        stock->values.assign_range(current);
+                    }
+
+                    for (auto&& [cell, original] : std::views::zip(cells, stock->values)) {
                         cell.original = original;
                     }
                 });
@@ -359,8 +385,10 @@ namespace crystal {
                 auto remodelled = false;
 
                 const auto touched = [&all](const Root* const root) {
-                    return (all.*Self::edits).contains(root->name) or stocks.with([root](const auto& cached) {
-                        return cached.contains({root, root->name});
+                    return (all.*Self::edits).contains(root->name) or stocks.with([root](const std::vector<Stock>& cached) {
+                        return std::ranges::any_of(cached, [root](const Stock& entry) {
+                            return entry.root == root and entry.name == root->name;
+                        });
                     });
                 };
 
@@ -416,9 +444,10 @@ namespace crystal {
                     return cell.group != group or cell.original == Value{std::string{}};
                 });
 
+                auto shared = std::make_shared<std::vector<Cell>>(std::move(members));
                 std::vector<gui::menu::Row> rows{};
 
-                if (std::ranges::any_of(members, [](const Cell& cell) {
+                if (std::ranges::any_of(*shared, [](const Cell& cell) {
                     return cell.field->scaled(cell, 1.0).has_value();
                 })) {
                     rows.emplace_back(
@@ -430,11 +459,11 @@ namespace crystal {
                                     return formatted("{}x", scale);
                                 })
                                 | std::ranges::to<std::vector>(),
-                            .action = gui::menu::Action{[name, members, title] {
+                            .action = gui::menu::Action{.run = [name, shared, title] {
                                 const auto scale = factors[factor];
 
                                 revise(name, [&](Settings::Edits& edits) {
-                                    for (const auto& cell : members) {
+                                    for (const auto& cell : *shared) {
                                         if (const auto next = cell.field->scaled(cell, scale)) {
                                             assign_or_erase(edits, cell.key, *next, cell.original);
                                         }
@@ -447,9 +476,9 @@ namespace crystal {
                     );
                 }
 
-                rows.emplace_back("Reset", gui::menu::Action{[name, members, title] {
-                    revise(name, [&members](Settings::Edits& edits) {
-                        for (const auto& cell : members) {
+                rows.emplace_back("Reset", gui::menu::Action{.run = [name, shared, title] {
+                    revise(name, [&shared](Settings::Edits& edits) {
+                        for (const auto& cell : *shared) {
                             edits.erase(cell.key);
                         }
                     });
@@ -457,7 +486,7 @@ namespace crystal {
                     menu::toast(formatted("{} Reset", title));
                 }});
 
-                rows.append_range(members | std::views::transform([&name](const Cell& cell) {
+                rows.append_range(*shared | std::views::transform([&name](const Cell& cell) {
                     const gui::menu::Bound<Value> value{
                         .get = [name, key = cell.key, original = cell.original] {
                             return edited(*settings(), name, key).value_or(original);
@@ -482,23 +511,36 @@ namespace crystal {
             ) {
                 const std::string name{root.name};
                 const auto& [all] = settings();
-                std::map<G, std::size_t> counts{};
+                std::vector<std::pair<G, std::size_t>> counts{};
 
                 for (const auto& cell : layout(root)) {
                     if (const auto* const group = std::get_if<G>(&cell.group)) {
-                        counts[*group] += edited(all, name, cell.key) ? 1uz : 0uz;
+                        const auto delta = edited(all, name, cell.key) ? 1uz : 0uz;
+
+                        if (const auto existing = std::ranges::find(counts, *group, &std::pair<G, std::size_t>::first);
+                            existing != counts.end()) {
+                            existing->second += delta;
+                        } else {
+                            counts.emplace_back(*group, delta);
+                        }
                     }
                 }
 
+                std::ranges::sort(counts, {}, &std::pair<G, std::size_t>::first);
+
                 return counts
-                    | std::views::transform([&](const std::pair<const G, std::size_t>& entry) {
+                    | std::views::transform([&](const std::pair<G, std::size_t>& entry) {
                         const auto& [group, changed] = entry;
-                        const std::string title{title_of(group)};
+                        std::string title{title_of(group)};
+                        auto row_label = changed == 0uz ? title : formatted("{} ({})", title, changed);
 
                         return gui::menu::Row{
-                            changed == 0uz ? title : formatted("{} ({})", title, changed),
-                            gui::menu::Submenu{[name, group, title] {
-                                return gui::menu::Page{title, group_rows(name, group, title)};
+                            std::move(row_label),
+                            gui::menu::Submenu{.open = [name, group, title = std::move(title)] {
+                                return gui::menu::Page{
+                                    .title = title,
+                                    .rows = group_rows(name, group, title),
+                                };
                             }},
                         };
                     })
@@ -506,24 +548,30 @@ namespace crystal {
             }
 
             [[nodiscard]] static gui::menu::Page asset_page(const Root* const root) {
-                const std::string name{root->name};
-                const auto title = named_after(root);
+                std::string name{root->name};
+                auto title = named_after(root);
 
                 auto rows = group_list<std::size_t>(*root, [](const std::size_t group) {
                     return captioned(Self::groups[group]);
                 });
 
-                rows.append_range(Self::extras(*root));
+                rows.append_range(Self::extras(*root) | std::views::as_rvalue);
 
-                rows.emplace_back(formatted("Reset {}", Self::noun), gui::menu::Action{[name, title] {
-                    revise(name, [](Settings::Edits& edits) {
-                        edits.clear();
-                    });
+                rows.emplace_back(
+                    formatted("Reset {}", Self::noun),
+                    gui::menu::Action{.run = [name = std::move(name), title] {
+                        revise(name, [](Settings::Edits& edits) {
+                            edits.clear();
+                        });
 
-                    menu::toast(formatted("{} Reset", title));
-                }});
+                        menu::toast(formatted("{} Reset", title));
+                    }}
+                );
 
-                return {title, std::move(rows)};
+                return {
+                    .title = std::move(title),
+                    .rows = std::move(rows),
+                };
             }
 
             [[nodiscard]] static std::vector<gui::menu::Row> listing(const std::predicate<Root*> auto& keep) {
@@ -533,11 +581,12 @@ namespace crystal {
                 auto rows = std::views::zip(roots, names)
                     | std::views::transform([&names](const auto& entry) {
                         const auto& [root, shown] = entry;
-                        const std::string name{root->name};
+                        std::string name{root->name};
+                        auto row_label = std::ranges::count(names, shown) == 1 ? shown : name;
 
                         return gui::menu::submenu(
-                            std::ranges::count(names, shown) == 1 ? shown : name,
-                            std::bind_front(named, name),
+                            std::move(row_label),
+                            std::bind_front(named, std::move(name)),
                             asset_page,
                             unloaded
                         );
@@ -592,13 +641,19 @@ namespace crystal {
 
             static constexpr auto category = &Root::type;
 
-            [[nodiscard]] static std::set<Root*> loaded() {
-                return weapon::definitions()
+            [[nodiscard]] static std::vector<Root*> loaded() {
+                auto found = weapon::definitions()
                     | std::views::transform([](const auto* const weapon) {
                         return weapon::attachments_of(*weapon);
                     })
                     | std::views::join
-                    | std::ranges::to<std::set>();
+                    | std::ranges::to<std::vector>();
+
+                std::ranges::sort(found);
+                const auto extra = std::ranges::unique(found);
+                found.erase(extra.begin(), extra.end());
+
+                return found;
             }
 
             [[nodiscard]] static std::vector<gui::menu::Row> extras(const Root& attachment) {
@@ -606,9 +661,12 @@ namespace crystal {
                     return std::ranges::contains(weapon::attachments_of(*user), &attachment);
                 });
 
-                return {{"Used By", gui::menu::Readout{[shown = formatted("{} Weapons", users)] {
+                std::vector<gui::menu::Row> rows{};
+                rows.emplace_back("Used By", gui::menu::Readout{.shown = [shown = formatted("{} Weapons", users)] {
                     return shown;
-                }}}};
+                }});
+
+                return rows;
             }
         };
 
@@ -694,22 +752,32 @@ namespace crystal {
 
                 std::ranges::sort(rows, {}, &gui::menu::Row::label);
 
-                return {"Attachment Overrides", std::move(rows)};
+                return {
+                    .title = "Attachment Overrides",
+                    .rows = std::move(rows),
+                };
             }
 
             [[nodiscard]] static std::vector<gui::menu::Row> extras(const Root& weapon) {
-                const auto current = std::bind_front(named, std::string{weapon.name});
+                auto current = std::bind_front(named, std::string{weapon.name});
+                const auto has_overrides = not overrides(weapon).empty();
+                std::vector<gui::menu::Row> rows{};
 
-                std::vector<gui::menu::Row> rows{
-                    gui::menu::submenu("Attachments", [current] {
+                if (has_overrides) {
+                    rows.push_back(gui::menu::submenu("Attachments", [current] {
                         return Attachments::listing([found = current()](const auto* const attachment) {
                             return found and std::ranges::contains(weapon::attachments_of(**found), attachment);
                         });
-                    }),
-                };
-
-                if (not overrides(weapon).empty()) {
-                    rows.push_back(gui::menu::submenu("Attachment Overrides", current, overrides_page, unloaded));
+                    }));
+                    rows.push_back(
+                        gui::menu::submenu("Attachment Overrides", std::move(current), overrides_page, unloaded)
+                    );
+                } else {
+                    rows.push_back(gui::menu::submenu("Attachments", [current = std::move(current)] {
+                        return Attachments::listing([found = current()](const auto* const attachment) {
+                            return found and std::ranges::contains(weapon::attachments_of(**found), attachment);
+                        });
+                    }));
                 }
 
                 return rows;
@@ -724,14 +792,13 @@ namespace crystal {
                 });
             };
 
-            std::vector<gui::menu::Row> rows{
-                gui::menu::submenu("Held Weapon", held, Weapons::asset_page, weapon::missing),
-            };
+            std::vector<gui::menu::Row> rows{};
+            rows.push_back(gui::menu::submenu("Held Weapon", held, Weapons::asset_page, weapon::missing));
 
             (rows.push_back(gui::menu::submenu(formatted("All {}s", Catalogs::noun), Catalogs::browser_rows)), ...);
             (rows.push_back(gui::menu::submenu(formatted("Edited {}s", Catalogs::noun), Catalogs::edited_rows)), ...);
 
-            rows.emplace_back("Reset Everything", gui::menu::Action{[] {
+            rows.emplace_back("Reset Everything", gui::menu::Action{.run = [] {
                 (Catalogs::reset(), ...);
                 menu::toast("Everything Reset");
             }});

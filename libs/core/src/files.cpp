@@ -2,15 +2,16 @@
 
 namespace crystal::files {
     namespace {
-        std::optional<std::string> built_in(const std::filesystem::path& relative) {
+        std::optional<std::string_view> built_in(const std::filesystem::path& relative) {
             const auto found = std::ranges::find(embedded, relative.generic_string(), &Embedded::path);
 
-            return found != embedded.end() ? std::optional{std::string{found->text}} : std::nullopt;
+            return found != embedded.end() ? std::optional{found->text} : std::nullopt;
         }
     }
 
     void save(const std::filesystem::path& file, const std::string_view bytes) {
-        const auto staged = std::filesystem::path{file} += ".tmp";
+        auto staged = file;
+        staged += ".tmp";
         std::error_code failed{};
 
         // A folder that cannot be made shows as a file that cannot be opened.
@@ -30,7 +31,12 @@ namespace crystal::files {
     }
 
     const std::filesystem::path& root() {
-        static const auto folder = Module::self().path().replace_extension();
+        static const auto folder = [] {
+            auto path = Module::self().path();
+            path.replace_extension();
+
+            return path;
+        }();
 
         return folder;
     }
@@ -44,7 +50,9 @@ namespace crystal::files {
             return std::string{std::istreambuf_iterator{file}, {}};
         }
 
-        return built_in(relative);
+        return built_in(relative).transform([](const std::string_view text) {
+            return std::string{text};
+        });
     }
 
     void write(const std::filesystem::path& relative, const std::string_view text) {

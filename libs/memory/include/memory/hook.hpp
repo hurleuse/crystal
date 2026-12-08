@@ -39,10 +39,16 @@ namespace crystal::memory {
     // A place in the code has one handler, whatever kind of detour put it there. A second one is a mistake in the mod
     // that would otherwise show as a handler that never runs, or runs twice.
     inline void claim(const Address place) {
-        static Guarded<std::set<std::uintptr_t>> claimed{};
+        static Guarded<std::vector<std::uintptr_t>> claimed{};
 
-        const auto first = claimed.with([place](std::set<std::uintptr_t>& places) {
-            return places.insert(place.address).second;
+        const auto first = claimed.with([place](std::vector<std::uintptr_t>& places) {
+            if (std::ranges::contains(places, place.address)) {
+                return false;
+            }
+
+            places.push_back(place.address);
+
+            return true;
         });
 
         if (not first) {
@@ -84,7 +90,7 @@ namespace crystal::memory {
             static Stored stored{std::forward<Handler>(handler)};
 
             return [](Args... args) static -> R {
-                const Original next{{args...}};
+                const Original next{.arguments = std::tie(args...)};
 
                 if constexpr (std::invocable<Stored&, Original, Args...>) {
                     return stored(next, args...);

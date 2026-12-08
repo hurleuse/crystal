@@ -16,8 +16,16 @@ namespace crystal {
         };
 
         constexpr auto listings = std::to_array<Listing>({
-            {"Map", level::maps, level::map_name},
-            {"Game Mode", level::game_types, level::game_type},
+            {
+                .caption = "Map",
+                .entries = level::maps,
+                .current = level::map_name,
+            },
+            {
+                .caption = "Game Mode",
+                .entries = level::game_types,
+                .current = level::game_type,
+            },
         });
 
         std::array<std::string, listings.size()> chosen{};
@@ -47,7 +55,11 @@ namespace crystal {
                                     });
                                 },
                             },
-                            .range = {0.0f, 10.0f, 1.0f},
+                            .range = {
+                                .min = 0.0f,
+                                .max = 10.0f,
+                                .step = 1.0f,
+                            },
                         },
                     };
                 })
@@ -75,7 +87,7 @@ namespace crystal {
             std::vector<gui::menu::Row> rows{};
 
             for (const auto& [listing, id] : std::views::zip(listings, chosen)) {
-                const auto entries = listing.entries();
+                auto entries = listing.entries();
 
                 if (entries.empty()) {
                     return {};
@@ -84,16 +96,19 @@ namespace crystal {
                 const auto current = std::ranges::find(entries, listing.current(), &level::Named::id);
                 id = (game::sv_loaded() and current != entries.end() ? *current : entries.front()).id;
 
-                const auto options = entries
-                    | std::views::transform([](const level::Named& entry) {
-                        return gui::menu::Option{entry.id, entry.label};
+                auto options = entries
+                    | std::views::transform([](level::Named& entry) {
+                        return gui::menu::Option<std::string>{
+                            .value = std::move(entry.id),
+                            .label = std::move(entry.label),
+                        };
                     })
                     | std::ranges::to<std::vector>();
 
-                rows.emplace_back(listing.caption, gui::menu::choice(gui::menu::bound(id), options));
+                rows.emplace_back(listing.caption, gui::menu::choice(gui::menu::bound(id), std::move(options)));
             }
 
-            rows.emplace_back("Change Map", gui::menu::Action{[] {
+            rows.emplace_back("Change Map", gui::menu::Action{.run = [] {
                 game::cbuf_add_text(0, formatted("map {}\n", chosen | joined(" ")).c_str());
             }});
 
@@ -103,13 +118,13 @@ namespace crystal {
         [[nodiscard]] std::vector<gui::menu::Row> information_rows() {
             return listings
                 | std::views::transform([](const Listing& listing) {
-                    const auto entries = listing.entries();
-                    const std::string id{listing.current()};
+                    auto entries = listing.entries();
+                    const auto id = listing.current();
                     const auto found = std::ranges::find(entries, id, &level::Named::id);
 
                     return gui::menu::Row{
                         listing.caption,
-                        gui::menu::Readout{[shown = found == entries.end() ? id : found->label] {
+                        gui::menu::Readout{.shown = [shown = found == entries.end() ? std::string{id} : std::move(found->label)] {
                             return shown;
                         }},
                     };
@@ -170,11 +185,11 @@ namespace crystal {
                     auto rows = setting_rows<Game>();
                     level::load_arenas();
 
-                    rows.append_range(std::to_array<gui::menu::Row>({
-                        gui::menu::submenu("Rounds", game::sv_loaded, rounds_rows, menu::disconnected),
-                        gui::menu::submenu("Change Map", change_map_rows),
-                        gui::menu::submenu("Information", game::sv_loaded, information_rows, menu::disconnected),
-                    }));
+                    rows.push_back(gui::menu::submenu("Rounds", game::sv_loaded, rounds_rows, menu::disconnected));
+                    rows.push_back(gui::menu::submenu("Change Map", change_map_rows));
+                    rows.push_back(
+                        gui::menu::submenu("Information", game::sv_loaded, information_rows, menu::disconnected)
+                    );
 
                     return rows;
                 }

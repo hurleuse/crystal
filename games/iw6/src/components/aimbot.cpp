@@ -50,7 +50,18 @@ namespace crystal {
         constexpr auto remembered = 64uz;
         constexpr auto local = game::LocalClientNum::client_0;
 
-        Guarded<std::map<std::int32_t, std::optional<std::size_t>>> decisions{};
+        struct Decision {
+            std::int32_t time;
+            std::optional<std::size_t> target;
+            bool valid{};
+        };
+
+        struct Decisions {
+            std::array<Decision, remembered> entries{};
+            std::size_t next{};
+        };
+
+        Guarded<Decisions> decisions{};
 
         [[nodiscard]] std::optional<game::ScrString> bone(const game::DObj& object, const game::HitLocation location) {
             for (const auto index : std::views::iota(0, game::dobj_get_num_models(&object))) {
@@ -77,7 +88,11 @@ namespace crystal {
                 return std::nullopt;
             }
 
-            return Target{number, *name, point};
+            return Target{
+                .number = number,
+                .bone = *name,
+                .point = point,
+            };
         }
 
         [[nodiscard]] float miss(
@@ -182,17 +197,38 @@ namespace crystal {
                 return false;
             }
 
-            const auto number = decisions.with([&](auto& known) {
-                const auto decided = known.try_emplace(time, choose<S>(aimbot, shooter, bullet, result)).first->second;
-
-                if (known.size() > remembered) {
-                    known.erase(known.begin());
+            const auto lookup_decision = [time](const Decisions& known) -> std::optional<std::optional<std::size_t>> {
+                for (const auto& entry : known.entries) {
+                    if (entry.valid and entry.time == time) {
+                        return entry.target;
+                    }
                 }
 
-                return decided;
-            });
+                return std::nullopt;
+            };
 
-            const auto found = number.and_then([&aimbot](const std::size_t picked) {
+            auto number = decisions.with(lookup_decision);
+
+            if (not number) {
+                const auto picked = choose<S>(aimbot, shooter, bullet, result);
+
+                number = decisions.with([&](Decisions& known) {
+                    if (const auto existing = lookup_decision(known)) {
+                        return *existing;
+                    }
+
+                    known.entries[known.next] = {
+                        .time = time,
+                        .target = picked,
+                        .valid = true,
+                    };
+                    known.next = (known.next + 1uz) % known.entries.size();
+
+                    return picked;
+                });
+            }
+
+            const auto found = number->and_then([&aimbot](const std::size_t picked) {
                 return target<S>(picked, aimbot.hit_location);
             });
 
@@ -210,8 +246,10 @@ namespace crystal {
                 return menu::toast(weapon::missing);
             }
 
-            edit_settings([name = std::string{weapon::definition(*held).name}](Settings::Aimbot& aimbot) {
-                aimbot.weapon = aimbot.weapon == name ? std::nullopt : std::optional{name};
+            const std::string_view name{weapon::definition(*held).name};
+
+            edit_settings([name](Settings::Aimbot& aimbot) {
+                aimbot.weapon = aimbot.weapon == name ? std::nullopt : std::optional<std::string>{name};
             });
         }
 

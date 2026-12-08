@@ -103,12 +103,15 @@ namespace crystal::gui::host {
             }
 
             if (context.arg_index == 1uz) {
-                if (const auto dvar = console_dvar(context.command)) {
-                    std::vector<Console::Match> values{{
+                if (const auto dvar = sample_dvars | find_if([&](const Console::DvarInfo& entry) {
+                    return iequals(entry.name, context.command);
+                })) {
+                    std::vector<Console::Match> values{};
+                    values.push_back({
                         .name = dvar->value,
                         .value = dvar->value == dvar->reset ? "current, default" : "current",
                         .kind = Console::MatchKind::argument,
-                    }};
+                    });
 
                     if (dvar->value != dvar->reset) {
                         values.push_back({
@@ -148,24 +151,60 @@ namespace crystal::gui::host {
                 const auto side = 40.0f + 30.0f * std::fmod(step, 4.0f);
                 const ImVec4 color{0.5f + 0.5f * std::sin(step), 0.5f + 0.5f * std::sin(step * 2.1f), 0.9f, 0.85f};
 
-                canvas.fill({{position, {side * 2.0f, side}}, side / 4.0f}, color);
-                canvas.outline({{position, {side * 2.0f, side}}, side / 4.0f}, theme::grey(1.0f));
+                const Rounded shape{
+                    .area = {
+                        .position = position,
+                        .size = {side * 2.0f, side},
+                    },
+                    .radius = side / 4.0f,
+                };
+
+                canvas.fill(shape, color);
+                canvas.outline(shape, theme::grey(1.0f));
             }
 
             if (text) {
-                constexpr std::string_view line{"The quick brown fox jumps over the lazy dog  0123456789  "};
-                const Label label{Font::geist_mono, 22.0f, theme::grey(1.0f, 0.8f)};
+                constexpr std::string_view line{
+                    "The quick brown fox jumps over the lazy dog  0123456789  "
+                    "The quick brown fox jumps over the lazy dog  0123456789  "
+                    "The quick brown fox jumps over the lazy dog  0123456789  "
+                    "The quick brown fox jumps over the lazy dog  0123456789  "
+                };
+                const Label label{
+                    .font = Font::geist_mono,
+                    .size = 22.0f,
+                    .color = theme::grey(1.0f, 0.8f),
+                };
 
                 for (auto y = 20.0f; y < size.y; y += 60.0f) {
-                    canvas.text({std::fmod(y * 3.0f, 200.0f) - 200.0f, y}, formatted("{0}{0}{0}{0}", line), label);
+                    canvas.text({std::fmod(y * 3.0f, 200.0f) - 200.0f, y}, line, label);
                 }
             }
 
-            const auto hint = formatted("{}  opens the menu", input::described(toggle));
-            const Label label{Font::geist, 20.0f, theme::accent};
+            std::array<char, 128> toggle_buffer{};
+            std::array<char, 160> hint_buffer{};
+            const auto [hint_end, _] = std::format_to_n(
+                hint_buffer.data(),
+                hint_buffer.size(),
+                "{}  opens the menu",
+                input::describe(toggle, toggle_buffer)
+            );
+            const std::string_view hint{hint_buffer.data(), hint_end};
+            const Label label{
+                .font = Font::geist,
+                .size = 20.0f,
+                .color = theme::accent,
+            };
             const ImVec2 plate{canvas.extent(hint, label.font, label.size).x + 24.0f, 40.0f};
+            const Rounded backdrop_plate{
+                .area = {
+                    .position = {12.0f, size.y - 52.0f},
+                    .size = plate,
+                },
+                .radius = 8.0f,
+            };
 
-            canvas.fill({{{12.0f, size.y - 52.0f}, plate}, 8.0f}, theme::surface);
+            canvas.fill(backdrop_plate, theme::surface);
             canvas.text({24.0f, size.y - 32.0f}, hint, label, {0.0f, 0.5f});
         }
     }
@@ -193,38 +232,40 @@ namespace crystal::gui::host {
         }} {}
 
     menu::Page Scene::root() {
+        std::vector<menu::Row> rows{};
+        rows.reserve(8uz);
+        rows.push_back(menu::submenu("Controls", [this] {
+            return menu::rows<Samples>(settings_);
+        }));
+        rows.push_back(menu::submenu("Style", [this] {
+            return menu::rows<menu::Style>(settings_);
+        }));
+        rows.push_back(menu::submenu("Menu Keys", [this] {
+            return menu::rows<menu::Controls>(settings_);
+        }));
+        rows.push_back(menu::submenu("Backdrop", [this] {
+            return menu::rows<Backdrop>(settings_);
+        }));
+        rows.push_back(menu::submenu("Names", [this] {
+            return menu::prefix_tree(names, [this](const std::string& name) {
+                menu_.toast(formatted("Picked {}", name));
+            });
+        }));
+        rows.emplace_back("Frame", menu::Readout{.shown = [] {
+            return decimal(ImGui::GetFrameCount());
+        }});
+        rows.emplace_back("Toast", menu::Action{.run = [this] {
+            menu_.toast("A toast, for three seconds");
+        }});
+        rows.emplace_back("Reset Style", menu::Action{.run = [this] {
+            settings_.edit([](menu::Style& style) {
+                style = {};
+            });
+        }});
+
         return {
-            "Host",
-            {
-                menu::submenu("Controls", [this] {
-                    return menu::rows<Samples>(settings_);
-                }),
-                menu::submenu("Style", [this] {
-                    return menu::rows<menu::Style>(settings_);
-                }),
-                menu::submenu("Menu Keys", [this] {
-                    return menu::rows<menu::Controls>(settings_);
-                }),
-                menu::submenu("Backdrop", [this] {
-                    return menu::rows<Backdrop>(settings_);
-                }),
-                menu::submenu("Names", [this] {
-                    return menu::prefix_tree(names | std::ranges::to<std::vector>(), [this](const std::string& name) {
-                        menu_.toast(formatted("Picked {}", name));
-                    });
-                }),
-                {"Frame", menu::Readout{[] {
-                    return decimal(ImGui::GetFrameCount());
-                }}},
-                {"Toast", menu::Action{[this] {
-                    menu_.toast("A toast, for three seconds");
-                }}},
-                {"Reset Style", menu::Action{[this] {
-                    settings_.edit([](menu::Style& style) {
-                        style = {};
-                    });
-                }}},
-            },
+            .title = "Host",
+            .rows = std::move(rows),
         };
     }
 

@@ -44,6 +44,8 @@ namespace crystal::gui {
             std::string input;
             std::uint32_t generation{};
             QueryResult result;
+            std::optional<Console::DvarInfo> dvar_info;
+            std::optional<std::string> command_name;
         };
 
         [[nodiscard]] constexpr bool is_separator(const char character) {
@@ -125,7 +127,7 @@ namespace crystal::gui {
             return prefix;
         }
 
-        [[nodiscard]] std::string ghost_text(const QueryResult& result) {
+        [[nodiscard]] std::string_view ghost_text(const QueryResult& result) {
             if (result.selected >= 0z or result.matches.empty() or (result.token.empty() and result.arg_index == 0uz)) {
                 return {};
             }
@@ -136,7 +138,7 @@ namespace crystal::gui {
                 return {};
             }
 
-            return best.substr(result.token.size());
+            return std::string_view{best}.substr(result.token.size());
         }
 
         [[nodiscard]] std::string clipboard_text() {
@@ -194,11 +196,24 @@ namespace crystal::gui {
             void draw_box(const float x, const float y, const float w, const float h, const ImVec4& color) const {
                 const ImVec4 dark{color.x * 0.5f, color.y * 0.5f, color.z * 0.5f, color.w};
 
-                canvas.fill({{{x, y}, {w, h}}, 0.0f}, color);
-                canvas.fill({{{x, y}, {2.0f, h}}, 0.0f}, dark);
-                canvas.fill({{{x + w - 2.0f, y}, {2.0f, h}}, 0.0f}, dark);
-                canvas.fill({{{x, y}, {w, 2.0f}}, 0.0f}, dark);
-                canvas.fill({{{x, y + h - 2.0f}, {w, 2.0f}}, 0.0f}, dark);
+                const auto fill = [&](const ImVec2 position, const ImVec2 size, const ImVec4& tint) {
+                    canvas.fill(
+                        {
+                            .area = {
+                                .position = position,
+                                .size = size,
+                            },
+                            .radius = 0.0f,
+                        },
+                        tint
+                    );
+                };
+
+                fill({x, y}, {w, h}, color);
+                fill({x, y}, {2.0f, h}, dark);
+                fill({x + w - 2.0f, y}, {2.0f, h}, dark);
+                fill({x, y}, {w, 2.0f}, dark);
+                fill({x, y + h - 2.0f}, {w, 2.0f}, dark);
             }
 
             void draw_raw(
@@ -282,7 +297,15 @@ namespace crystal::gui {
                 const auto y = hint_box_y(offset_y) + 6.0f + static_cast<float>(line) * font_height;
                 const auto width = hint_box_width() - 8.0f;
 
-                canvas.fill({{{input_x - 2.0f, y}, {width, font_height}}, 0.0f}, color_highlight);
+                const Rounded highlight{
+                    .area = {
+                        .position = {input_x - 2.0f, y},
+                        .size = {width, font_height},
+                    },
+                    .radius = 0.0f,
+                };
+
+                canvas.fill(highlight, color_highlight);
             }
 
             [[nodiscard]] ImVec4 match_color(const Console::Match& match) const {
@@ -368,9 +391,17 @@ namespace crystal::gui {
                 }
 
                 if (hidden > 0uz) {
+                    std::array<char, 64> more{};
+                    const auto [end, _] = std::format_to_n(
+                        more.data(),
+                        more.size(),
+                        "... {} more (tab to cycle)",
+                        hidden
+                    );
+
                     draw_hint_text(
                         visible,
-                        formatted("... {} more (tab to cycle)", hidden),
+                        {more.data(), end},
                         colors.dvar_inactive_value,
                         0.0f,
                         offset_y
@@ -431,27 +462,27 @@ namespace crystal::gui {
             last_edit_time = ImGui::GetTime();
         }
 
-        void add_history(const std::string& input) {
+        void add_history(std::string input) {
             if (input.empty()) {
                 return;
             }
 
             std::erase(history, input);
-            history.push_front(input);
+            history.push_front(std::move(input));
 
             if (history.size() > max_history) {
                 history.pop_back();
             }
         }
 
-        void submit(const std::string& input) {
+        void submit(std::string input) {
             if (input.find_first_not_of(" \t") == std::string::npos) {
                 return;
             }
 
             log::info("]{}", input);
-            add_history(input);
-            commands.run(input);
+            add_history(std::move(input));
+            commands.run(history.front());
         }
 
         [[nodiscard]] bool should_append_space(const QueryResult& result) const {
@@ -501,7 +532,7 @@ namespace crystal::gui {
             if (commands.arguments) {
                 const Context context{
                     .command = result.command,
-                    .args = {words.begin() + 1, words.end()},
+                    .args = {std::make_move_iterator(words.begin() + 1), std::make_move_iterator(words.end())},
                     .arg_index = result.arg_index,
                 };
 
@@ -548,7 +579,9 @@ namespace crystal::gui {
                     output.push_back(' ');
                 }
 
-                return output.substr(0uz, max_buffer);
+                output.resize(std::min(output.size(), max_buffer));
+
+                return output;
             }
 
             base.selected = reverse ? std::ssize(base.matches) - 1z : 0z;
@@ -703,10 +736,10 @@ namespace crystal::gui {
             }
 
             if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) or ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) {
-                const auto line = buffer;
+                auto line = std::move(buffer);
                 history_index = -1z;
                 clear_input();
-                submit(line);
+                submit(std::move(line));
                 last_edit_time = ImGui::GetTime();
             }
         }
@@ -755,7 +788,10 @@ namespace crystal::gui {
                 const auto bottom_offset = lines.size() >= visible
                     ? 0.0f
                     : painter.font_height * static_cast<float>(visible - lines.size());
-                const Rect text_area{{x, y}, {width - 14.0f, static_cast<float>(visible) * painter.font_height}};
+                const Rect text_area{
+                    .position = {x, y},
+                    .size = {width - 14.0f, static_cast<float>(visible) * painter.font_height},
+                };
 
                 painter.canvas.clipped(text_area, [&] {
                     for (const auto row : std::views::iota(0uz, visible)) {
@@ -766,7 +802,11 @@ namespace crystal::gui {
                         }
 
                         const auto& [level, text] = lines[index];
-                        const Label label{console_font, painter.font_height, level_colors[level]};
+                        const Label label{
+                            .font = console_font,
+                            .size = painter.font_height,
+                            .color = level_colors[level],
+                        };
                         const auto line_y = y + static_cast<float>(row) * painter.font_height + bottom_offset;
 
                         painter.canvas.text({x, line_y}, text, label);
@@ -775,29 +815,24 @@ namespace crystal::gui {
             });
         }
 
-        void draw_command_hints(const Painter& painter, const QueryResult& result) const {
-            if (result.matches.size() == 1uz and result.matches.front().kind == MatchKind::dvar and commands.dvar_info) {
-                if (const auto info = commands.dvar_info(result.matches.front().name)) {
-                    std::ignore = painter.draw_dvar_details(*info);
+        void draw_command_hints(const Painter& painter, const SuggestionCache& cache) const {
+            if (cache.dvar_info) {
+                std::ignore = painter.draw_dvar_details(*cache.dvar_info);
 
-                    return;
-                }
+                return;
             }
 
-            painter.draw_match_list(result);
+            painter.draw_match_list(cache.result);
         }
 
-        void draw_argument_hints(const Painter& painter, const QueryResult& result) const {
+        void draw_argument_hints(const Painter& painter, const SuggestionCache& cache) const {
+            const auto& result = cache.result;
             auto offset_y = 0.0f;
 
-            if (result.arg_index == 1uz and commands.dvar_info) {
-                if (const auto info = commands.dvar_info(result.command)) {
-                    offset_y = painter.draw_dvar_details(*info);
+            if (cache.dvar_info) {
+                offset_y = painter.draw_dvar_details(*cache.dvar_info);
 
-                    if (not result.show_list or result.matches.size() <= 2uz or info->enumeration) {
-                        return;
-                    }
-                } else if (not result.show_list) {
+                if (not result.show_list or result.matches.size() <= 2uz or cache.dvar_info->enumeration) {
                     return;
                 }
             } else if (not result.show_list) {
@@ -805,11 +840,9 @@ namespace crystal::gui {
             }
 
             if (offset_y == 0.0f and result.matches.empty()) {
-                if (commands.command_name) {
-                    if (const auto name = commands.command_name(result.command)) {
-                        std::ignore = painter.draw_hint_box(1uz);
-                        painter.draw_hint_text(0uz, *name, painter.colors.cmd_match);
-                    }
+                if (cache.command_name) {
+                    std::ignore = painter.draw_hint_box(1uz);
+                    painter.draw_hint_text(0uz, *cache.command_name, painter.colors.cmd_match);
                 }
 
                 return;
@@ -818,6 +851,32 @@ namespace crystal::gui {
             if (not result.matches.empty()) {
                 painter.draw_match_list(result, offset_y);
             }
+        }
+
+        void refresh_suggestions(const std::uint32_t generation) {
+            suggestions.result = query(buffer);
+            suggestions.input = buffer;
+            suggestions.generation = generation;
+            suggestions.dvar_info.reset();
+            suggestions.command_name.reset();
+
+            const auto& result = suggestions.result;
+
+            if (result.arg_index == 0uz) {
+                if (result.matches.size() == 1uz and result.matches.front().kind == MatchKind::dvar and commands.dvar_info) {
+                    suggestions.dvar_info = commands.dvar_info(result.matches.front().name);
+                }
+            } else {
+                if (result.arg_index == 1uz and commands.dvar_info) {
+                    suggestions.dvar_info = commands.dvar_info(result.command);
+                }
+
+                if (not suggestions.dvar_info and result.show_list and result.matches.empty() and commands.command_name) {
+                    suggestions.command_name = commands.command_name(result.command);
+                }
+            }
+
+            suggestions.valid = true;
         }
 
         void draw_input(Painter& painter) {
@@ -856,10 +915,7 @@ namespace crystal::gui {
             const auto generation = commands.generation ? commands.generation() : 0u;
 
             if (not suggestions.valid or suggestions.input != buffer or suggestions.generation != generation) {
-                suggestions.result = query(buffer);
-                suggestions.input = buffer;
-                suggestions.generation = generation;
-                suggestions.valid = true;
+                refresh_suggestions(generation);
             }
 
             const auto& result = suggestions.result;
@@ -873,10 +929,10 @@ namespace crystal::gui {
 
             if (result.arg_index == 0uz) {
                 if (not result.matches.empty()) {
-                    draw_command_hints(painter, result);
+                    draw_command_hints(painter, suggestions);
                 }
             } else {
-                draw_argument_hints(painter, result);
+                draw_argument_hints(painter, suggestions);
             }
         }
 
@@ -886,10 +942,9 @@ namespace crystal::gui {
             }
 
             const auto& io = ImGui::GetIO();
-            const input::Binding toggles{{toggle}};
 
             if (not is_open) {
-                if (not input::take(toggles)) {
+                if (not input::take(toggle)) {
                     return;
                 }
 
@@ -898,18 +953,18 @@ namespace crystal::gui {
                 if (io.KeyShift) {
                     output_visible = true;
                 }
-            } else if (input::pressed(toggles)) {
+            } else if (input::pressed(toggle)) {
                 if (io.KeyShift) {
                     output_visible = not output_visible;
                 } else {
                     toggle_console();
-                    std::ignore = input::take(toggles);
+                    std::ignore = input::take(toggle);
 
                     return;
                 }
             } else if (input::pressed(input::cancel)) {
                 toggle_console();
-                std::ignore = input::take(toggles);
+                std::ignore = input::take(toggle);
 
                 return;
             } else {
@@ -923,7 +978,13 @@ namespace crystal::gui {
             }
 
             const auto scale = io.DisplaySize.y / theme::reference_height;
-            const Canvas canvas{ImGui::GetForegroundDrawList(), {}, {}, scale, 1.0f};
+            const Canvas canvas{
+                .list = ImGui::GetForegroundDrawList(),
+                .origin = {},
+                .drift = {},
+                .scale = scale,
+                .alpha = 1.0f,
+            };
             const auto virtual_size = io.DisplaySize / scale;
             const ImVec2 screen_min{6.0f, 6.0f};
             const ImVec2 screen_max{virtual_size.x - 6.0f, virtual_size.y - 6.0f};

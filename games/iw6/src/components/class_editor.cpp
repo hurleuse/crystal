@@ -50,11 +50,35 @@ namespace crystal {
         constexpr auto attachment_first_column = 5;
         constexpr auto attachment_group_column = 2;
 
-        constexpr NameTable weapon_names{weapon::stats_table, weapon::display_name_column};
-        constexpr NameTable camo_names{weapon::camo_table, weapon::camo_name_column};
-        constexpr NameTable attachment_names{{"mp/attachmenttable.csv", 4}, 3};
-        constexpr NameTable reticle_names{{"mp/reticleTable.csv", 1}, 2};
-        constexpr NameTable perk_names{{"mp/perktable.csv", 1}, 2};
+        constexpr NameTable weapon_names{
+            .keyed = weapon::stats_table,
+            .name = weapon::display_name_column,
+        };
+        constexpr NameTable camo_names{
+            .keyed = weapon::camo_table,
+            .name = weapon::camo_name_column,
+        };
+        constexpr NameTable attachment_names{
+            .keyed = {
+                .table = "mp/attachmenttable.csv",
+                .key = 4,
+            },
+            .name = 3,
+        };
+        constexpr NameTable reticle_names{
+            .keyed = {
+                .table = "mp/reticleTable.csv",
+                .key = 1,
+            },
+            .name = 2,
+        };
+        constexpr NameTable perk_names{
+            .keyed = {
+                .table = "mp/perktable.csv",
+                .key = 1,
+            },
+            .name = 2,
+        };
 
         constexpr std::string_view none{"none"};
         constexpr std::string_view no_perk{"specialty_null"};
@@ -102,14 +126,17 @@ namespace crystal {
         );
 
         struct Draft : player_data::Loadout {
-            std::map<std::vector<std::string>, player_data::AnyValue> values{};
+            using Entry = std::pair<std::vector<std::string>, player_data::AnyValue>;
+
+            std::deque<Entry> values{};
 
             template<player_data::Value T>
             [[nodiscard]] const T& get(const Path& at) {
-                const auto [found, fresh] = values.try_emplace(at.keys);
+                auto found = std::ranges::find(values, at.keys, &Entry::first);
 
-                if (fresh) {
-                    found->second = player_data::read<T>(at);
+                if (found == values.end()) {
+                    values.emplace_back(at.keys, player_data::read<T>(at));
+                    found = std::prev(values.end());
                 }
 
                 return std::get<T>(found->second);
@@ -121,7 +148,12 @@ namespace crystal {
                     return;
                 }
 
-                values.insert_or_assign(at.keys, value);
+                if (const auto found = std::ranges::find(values, at.keys, &Entry::first); found != values.end()) {
+                    found->second = value;
+                } else {
+                    values.emplace_back(at.keys, value);
+                }
+
                 player_data::write(at, value);
 
                 if (number < player_data::standard.loadouts) {
@@ -163,7 +195,7 @@ namespace crystal {
             std::size_t Settings::ClassChange::* const member,
             const std::vector<gui::menu::Option<std::size_t>>& options
         ) {
-            const gui::menu::Bound<std::size_t> slot{
+            gui::menu::Bound<std::size_t> slot{
                 .get = [member] {
                     const auto& [change] = settings<Settings::ClassChange>();
 
@@ -176,14 +208,17 @@ namespace crystal {
                 },
             };
 
-            return {std::move(title), gui::menu::choice(slot, options)};
+            return {std::move(title), gui::menu::choice(std::move(slot), options)};
         }
 
         [[nodiscard]] std::vector<gui::menu::Row> class_change_rows() {
             using Change = Settings::ClassChange;
             auto options = std::views::iota(0uz, class_slots)
                 | std::views::transform([](const std::size_t index) {
-                    return gui::menu::Option{index + 1uz, numbered("Class", index)};
+                    return gui::menu::Option<std::size_t>{
+                        .value = index + 1uz,
+                        .label = numbered("Class", index),
+                    };
                 })
                 | std::ranges::to<std::vector>();
 
@@ -197,7 +232,8 @@ namespace crystal {
                 }
             }
 
-            std::vector rows{setting_row<^^Change::mode>()};
+            std::vector<gui::menu::Row> rows{};
+            rows.push_back(setting_row<^^Change::mode>());
 
             if (settings<Change>()->mode == Change::Mode::wrap) {
                 rows.push_back(class_slot_row("Start Class", &Change::start, options));
@@ -298,12 +334,12 @@ namespace crystal {
         }
 
         template<typename T, player_data::Value Stored = T>
-        [[nodiscard]] gui::menu::Bound<T> field(const Shared& draft, const Path& at) {
+        [[nodiscard]] gui::menu::Bound<T> field(const Shared& draft, Path at) {
             return {
                 .get = [draft, at] {
                     return static_cast<T>(draft->get<Stored>(at));
                 },
-                .set = [draft, at](const T& value) {
+                .set = [draft, at = std::move(at)](const T& value) {
                     draft->set(at, static_cast<Stored>(value));
                 },
             };
@@ -313,11 +349,11 @@ namespace crystal {
             return formatted("^{}{}", std::to_underlying(issue.severity), issue.text);
         }
 
-        [[nodiscard]] Issue cleared(const Shared& draft, const Path& at, std::string problem, std::string done) {
+        [[nodiscard]] Issue cleared(const Shared& draft, Path at, std::string problem, std::string done) {
             return {
-                Severity::error,
-                std::move(problem),
-                [draft, at, done = std::move(done)] {
+                .severity = Severity::error,
+                .text = std::move(problem),
+                .fix = [draft, at = std::move(at), done = std::move(done)] {
                     draft->clear(at);
 
                     return done;
@@ -327,9 +363,9 @@ namespace crystal {
 
         [[nodiscard]] Issue needs_perk(const Shared& draft, const std::string_view perk, const std::string_view name) {
             return {
-                Severity::warning,
-                formatted("Needs {}", name),
-                [draft, perk, name] {
+                .severity = Severity::warning,
+                .text = formatted("Needs {}", name),
+                .fix = [draft, perk, name] {
                     if (const auto at = perk_path(*draft, perk)) {
                         draft->set(*at, true);
                     }
@@ -360,7 +396,10 @@ namespace crystal {
             std::vector<Issue> issues{};
 
             if (slot == WeaponSlot::primary and category and not primary) {
-                issues.push_back({Severity::error, "Not a primary weapon", {}});
+                issues.push_back({
+                    .severity = Severity::error,
+                    .text = "Not a primary weapon",
+                });
             }
 
             if (needs_overkill(*draft, slot, selected)) {
@@ -401,22 +440,27 @@ namespace crystal {
                     "Too many attachments",
                     "Removed extra attachment"
                 ));
-            } else if (
-                fitted.size() > limit
-                and perk_path(*draft, extra_attachment_perk)
-                and not has_perk(*draft, extra_attachment_perk)
-            ) {
-                issues.push_back(needs_perk(draft, extra_attachment_perk, "Extra Attachment"));
+            } else if (fitted.size() > limit) {
+                if (const auto extra = perk_path(*draft, extra_attachment_perk);
+                    extra and not draft->get<bool>(*extra)) {
+                    issues.push_back(needs_perk(draft, extra_attachment_perk, "Extra Attachment"));
+                }
             }
 
             if (player::connected(player::local()) and firearm(selected) and not weapon::from_reference(selected)) {
-                issues.push_back({Severity::error, "Unavailable on this map", {}});
+                issues.push_back({
+                    .severity = Severity::error,
+                    .text = "Unavailable on this map",
+                });
             }
 
             const auto& primary_weapon = draft->get<std::string>(setup_of(*draft, WeaponSlot::primary) / "weapon");
 
             if (slot == WeaponSlot::secondary and firearm(selected) and selected == primary_weapon) {
-                issues.push_back({Severity::error, "Same as primary", {}});
+                issues.push_back({
+                    .severity = Severity::error,
+                    .text = "Same as primary",
+                });
             }
 
             return issues;
@@ -426,7 +470,7 @@ namespace crystal {
             std::vector<Issue> issues{};
 
             for (const auto slot : reflect::enumerators<WeaponSlot>) {
-                for (auto issue : weapon_issues(draft, slot)) {
+                for (auto& issue : weapon_issues(draft, slot)) {
                     issue.text = formatted("{}: {}", slot_title(slot), issue.text);
                     issues.push_back(std::move(issue));
                 }
@@ -445,7 +489,7 @@ namespace crystal {
 
                         return issues.empty() ? std::string{"^2Supported"} : colored(issues.front()) + more;
                     },
-                    .action = {[collect] {
+                    .action = {.run = [collect = std::move(collect)] {
                         for (const auto& front : collect() | std::views::take(1uz)) {
                             menu::toast(front.fix ? front.fix() : colored(front));
                         }
@@ -462,9 +506,10 @@ namespace crystal {
             const auto values = player_data::enum_values(at);
             std::vector<Option> options{};
 
-            for (Option option : candidates) {
-                if (values.contains(option.value) and not std::ranges::contains(options, option.*distinct, distinct)) {
-                    options.push_back(std::move(option));
+            for (auto&& option : candidates) {
+                if (std::ranges::binary_search(values, option.value)
+                    and not std::ranges::contains(options, option.*distinct, distinct)) {
+                    options.push_back(std::forward<decltype(option)>(option));
                 }
             }
 
@@ -480,7 +525,10 @@ namespace crystal {
                 at,
                 std::views::concat(std::views::single(none), std::forward<decltype(references)>(references))
                     | std::views::transform([&name](const std::string_view reference) {
-                        return Option{std::string{reference}, name(reference)};
+                        return Option{
+                            .value = std::string{reference},
+                            .label = name(reference),
+                        };
                     })
             );
         }
@@ -492,13 +540,20 @@ namespace crystal {
             std::vector<Option> options,
             std::string (*const fallback)(std::string_view)
         ) {
-            const auto current = field<std::string>(draft, at);
+            auto current = field<std::string>(draft, at);
 
-            if (const auto existing = current.get(); not std::ranges::contains(options, existing, &Option::value)) {
-                options.insert(options.begin(), Option{existing, fallback(existing)});
+            if (auto existing = current.get(); not std::ranges::contains(options, existing, &Option::value)) {
+                auto shown = fallback(existing);
+                options.insert(
+                    options.begin(),
+                    Option{
+                        .value = std::move(existing),
+                        .label = std::move(shown),
+                    }
+                );
             }
 
-            return {std::move(title), gui::menu::choice(current, options)};
+            return {std::move(title), gui::menu::choice(std::move(current), std::move(options))};
         }
 
         [[nodiscard]] std::vector<Option> weapon_attachments(const Path& setup, const std::string_view selected) {
@@ -557,7 +612,10 @@ namespace crystal {
 
             for (const auto& category : slot == WeaponSlot::primary ? primaries : std::ranges::subrange{ordered}) {
                 const auto weapons = weapon::listings(category) | std::views::transform([](const auto& listing) {
-                    return Option{std::string{listing.reference}, localize::label(listing.name)};
+                    return Option{
+                        .value = std::string{listing.reference},
+                        .label = localize::label(listing.name),
+                    };
                 });
 
                 auto options = allowed(at, weapons, &Option::label);
@@ -566,13 +624,17 @@ namespace crystal {
                     continue;
                 }
 
-                const auto title = localize::label(category.caption);
+                auto title = localize::label(category.caption);
                 const auto marked = slot == WeaponSlot::secondary and category.primary and not overkill;
+                auto row_label = marked ? formatted("{} ^3(Overkill)", title) : title;
 
                 rows.emplace_back(
-                    marked ? formatted("{} ^3(Overkill)", title) : title,
-                    gui::menu::Submenu{[chosen, title, options = std::move(options)] {
-                        return gui::menu::Page{title, gui::menu::marked(chosen, options)};
+                    std::move(row_label),
+                    gui::menu::Submenu{.open = [chosen, title = std::move(title), options = std::move(options)] {
+                        return gui::menu::Page{
+                            .title = title,
+                            .rows = gui::menu::marked(chosen, options),
+                        };
                     }}
                 );
             }
@@ -586,36 +648,40 @@ namespace crystal {
             const auto attachments = weapon_attachments(setup, selected);
             const auto fits = attachments.size() > 1uz;
 
-            std::vector<gui::menu::Row> rows{
-                gui::menu::submenu("Weapon", std::bind_front(weapon_picker_rows, draft, slot)),
-            };
+            std::vector<gui::menu::Row> rows{};
+            rows.push_back(gui::menu::submenu("Weapon", std::bind_front(weapon_picker_rows, draft, slot)));
 
-            rows.append_range(indexed_rows(fits ? attachment_slots : 0uz, [&](const std::size_t index) {
-                const auto at = setup / "attachment" / index;
+            rows.append_range(
+                indexed_rows(fits ? attachment_slots : 0uz, [&](const std::size_t index) {
+                    const auto at = setup / "attachment" / index;
 
-                return choice_row(numbered("Attachment", index), draft, at, attachments, label<attachment_names>);
-            }));
+                    return choice_row(numbered("Attachment", index), draft, at, attachments, label<attachment_names>);
+                }) | std::views::as_rvalue
+            );
 
-            const auto camos = offered(
+            auto camos = offered(
                 setup / "camo",
                 string_table::keys(camo_names.keyed) | std::views::filter(std::bind_front(supports_camo, selected)),
                 label<camo_names>
             );
 
             if (camos.size() > 1uz or not blank(draft->get<std::string>(setup / "camo"))) {
-                rows.push_back(choice_row("Camo", draft, setup / "camo", camos, label<camo_names>));
+                rows.push_back(choice_row("Camo", draft, setup / "camo", std::move(camos), label<camo_names>));
             }
 
             if (fits) {
                 const auto at = setup / "reticle";
-                const auto reticles = offered(at, string_table::keys(reticle_names.keyed), label<reticle_names>);
+                auto reticles = offered(at, string_table::keys(reticle_names.keyed), label<reticle_names>);
 
-                rows.push_back(choice_row("Reticle", draft, at, reticles, label<reticle_names>));
+                rows.push_back(choice_row("Reticle", draft, at, std::move(reticles), label<reticle_names>));
             }
 
             rows.push_back(status_row(std::bind_front(weapon_issues, draft, slot)));
 
-            return {blank(selected) ? slot_title(slot) : weapon_label(selected), std::move(rows)};
+            return {
+                .title = blank(selected) ? slot_title(slot) : weapon_label(selected),
+                .rows = std::move(rows),
+            };
         }
 
         [[nodiscard]] std::vector<gui::menu::Row> equipment_rows(const Shared& draft) {
@@ -625,11 +691,14 @@ namespace crystal {
                     const auto& [perk, slot] = indexed;
                     const auto& [title, items] = slot;
                     const auto at = draft->path / "perks" / perk;
-                    const auto options = allowed(at, items | std::views::transform([](const std::string_view item) {
-                        return Option{std::string{item}, label<perk_names>(item)};
+                    auto options = allowed(at, items | std::views::transform([](const std::string_view item) {
+                        return Option{
+                            .value = std::string{item},
+                            .label = label<perk_names>(item),
+                        };
                     }));
 
-                    return choice_row(title, draft, at, options, label<perk_names>);
+                    return choice_row(title, draft, at, std::move(options), label<perk_names>);
                 })
                 | std::ranges::to<std::vector>();
         }
@@ -664,7 +733,10 @@ namespace crystal {
                 const auto streak = [category](const std::size_t tier) {
                     const auto perk = perk_at(category, tier);
 
-                    return Option{formatted("{}{}", perk, specialist_suffix), label<perk_names>(perk)};
+                    return Option{
+                        .value = formatted("{}{}", perk, specialist_suffix),
+                        .label = label<perk_names>(perk),
+                    };
                 };
 
                 auto perks = allowed(at, std::views::iota(0uz, perk_tiers) | std::views::transform(streak));
@@ -679,26 +751,35 @@ namespace crystal {
             const auto current = chosen.get();
             const auto perk = current.substr(0uz, current.size() - specialist_suffix.size());
 
-            return {blank(current) ? numbered("Streak", index) : label<perk_names>(perk), std::move(rows)};
+            return {
+                .title = blank(current) ? numbered("Streak", index) : label<perk_names>(perk),
+                .rows = std::move(rows),
+            };
         }
 
         [[nodiscard]] std::vector<gui::menu::Row> specialist_rows(const Shared& draft) {
             auto rows = indexed_rows(streak_slots, [&draft](const std::size_t index) {
                 return gui::menu::Row{
                     numbered("Streak", index),
-                    gui::menu::Submenu{std::bind_front(specialist_streak_page, draft, index)},
+                    gui::menu::Submenu{.open = std::bind_front(specialist_streak_page, draft, index)},
                 };
             });
 
-            rows.append_range(indexed_rows(streak_slots, [&draft](const std::size_t index) {
-                return gui::menu::Row{
-                    numbered("Streak", index) + " Kills",
-                    gui::menu::Slider{
-                        .value = field<float, std::int32_t>(draft, draft->path / "specialistStreakKills" / index),
-                        .range = {1.0f, 20.0f, 1.0f},
-                    },
-                };
-            }));
+            rows.append_range(
+                indexed_rows(streak_slots, [&draft](const std::size_t index) {
+                    return gui::menu::Row{
+                        numbered("Streak", index) + " Kills",
+                        gui::menu::Slider{
+                            .value = field<float, std::int32_t>(draft, draft->path / "specialistStreakKills" / index),
+                            .range = {
+                                .min = 1.0f,
+                                .max = 20.0f,
+                                .step = 1.0f,
+                            },
+                        },
+                    };
+                }) | std::views::as_rvalue
+            );
 
             rows.push_back(gui::menu::submenu("Bonus Perks", std::bind_front(perk_grid_rows, draft, bonus_perks)));
 
@@ -709,15 +790,25 @@ namespace crystal {
             const auto type = draft->path / "perks" / streak_type_perk;
 
             const auto packages = killstreak::packages | std::views::transform([](const killstreak::Package& package) {
-                return Option{package.ref, package.title};
+                return Option{
+                    .value = package.ref,
+                    .label = package.title,
+                };
             });
 
-            const auto strikes = allowed(type, std::views::concat(packages, std::array{
-                Option{"streaktype_specialist", specialist},
-                Option{std::string{no_perk}, std::string{gui::menu::none_label}},
+            auto strikes = allowed(type, std::views::concat(packages, std::array{
+                Option{
+                    .value = "streaktype_specialist",
+                    .label = specialist,
+                },
+                Option{
+                    .value = std::string{no_perk},
+                    .label = std::string{gui::menu::none_label},
+                },
             }));
 
-            std::vector<gui::menu::Row> rows{choice_row("Strike Package", draft, type, strikes, label<perk_names>)};
+            std::vector<gui::menu::Row> rows{};
+            rows.push_back(choice_row("Strike Package", draft, type, std::move(strikes), label<perk_names>));
 
             for (const auto& package : killstreak::packages) {
                 rows.push_back(gui::menu::submenu(package.title, [draft, &package] {
@@ -736,29 +827,32 @@ namespace crystal {
         }
 
         [[nodiscard]] gui::menu::Page class_page(const Shared& draft) {
-            const auto name = draft->path / "name";
+            auto name = draft->path / "name";
+            const auto limit = player_data::string_limit(name);
 
-            std::vector<gui::menu::Row> rows{
-                {
-                    "Name",
-                    gui::menu::Text{
-                        .value = {
-                            .get = [draft, name] {
-                                return markup::visible(draft->get<std::string>(name));
-                            },
-                            .set = [draft, name](const std::string& typed) {
-                                if (const auto cleaned = markup::visible(typed); not cleaned.empty()) {
-                                    draft->set(name, cleaned);
-                                }
-                            },
+            std::vector<gui::menu::Row> rows{};
+            rows.emplace_back(
+                "Name",
+                gui::menu::Text{
+                    .value = {
+                        .get = [draft, name] {
+                            return markup::visible(draft->get<std::string>(name));
                         },
-                        .limit = player_data::string_limit(name),
+                        .set = [draft, name = std::move(name)](const std::string& typed) {
+                            if (const auto cleaned = markup::visible(typed); not cleaned.empty()) {
+                                draft->set(name, cleaned);
+                            }
+                        },
                     },
-                },
-            };
+                    .limit = limit,
+                }
+            );
 
             for (const auto slot : reflect::enumerators<WeaponSlot>) {
-                rows.emplace_back(slot_title(slot), gui::menu::Submenu{std::bind_front(weapon_page, draft, slot)});
+                rows.emplace_back(
+                    slot_title(slot),
+                    gui::menu::Submenu{.open = std::bind_front(weapon_page, draft, slot)}
+                );
             }
 
             rows.push_back(gui::menu::submenu("Equipment", std::bind_front(equipment_rows, draft)));
@@ -767,7 +861,7 @@ namespace crystal {
             rows.push_back(status_row(std::bind_front(class_issues, draft)));
 
             if (player::connected(player::local())) {
-                rows.emplace_back("Equip", gui::menu::Action{[draft] {
+                rows.emplace_back("Equip", gui::menu::Action{.run = [draft] {
                     const auto issues = class_issues(draft);
                     player::call(player::local(), "class_change::equip_class", draft->number);
 
@@ -777,23 +871,28 @@ namespace crystal {
                 }});
             }
 
-            return {class_title(*draft), std::move(rows)};
+            return {
+                .title = class_title(*draft),
+                .rows = std::move(rows),
+            };
         }
 
         [[nodiscard]] std::vector<gui::menu::Row> class_rows() {
             return player_data::loadouts()
-                | std::views::transform([](const player_data::Loadout& loadout) {
-                    const auto draft = std::make_shared<Draft>(loadout);
+                | std::views::transform([](player_data::Loadout& loadout) {
+                    const auto group = loadout.path.group;
+                    auto draft = std::make_shared<Draft>(std::move(loadout));
+                    auto title = class_title(*draft);
 
                     return gui::menu::Row{
-                        class_title(*draft),
-                        gui::menu::Submenu{gui::menu::available(
-                            [group = loadout.path.group] {
+                        std::move(title),
+                        gui::menu::Submenu{.open = gui::menu::available(
+                            [group] {
                                 return player_data::has_loadouts()
                                     and game::live_storage_get_stats_group_for_game_mode() == group;
                             },
                             unavailable,
-                            std::bind_front(class_page, draft)
+                            std::bind_front(class_page, std::move(draft))
                         )},
                     };
                 })
@@ -848,7 +947,7 @@ namespace crystal {
                         std::ranges::reverse(slots);
                     }
 
-                    player::call(local, "class_change::equip_next_class", slots);
+                    player::call(local, "class_change::equip_next_class", std::move(slots));
                 }
             };
         };

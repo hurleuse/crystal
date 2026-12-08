@@ -9,8 +9,19 @@ namespace crystal::gsc {
 
     inline constexpr Level level{};
 
+    using FunctionEntry = std::pair<std::string, std::int32_t>;
+
     inline scheduler::Scope scripts{};
-    inline std::map<std::string, std::int32_t, std::less<>> functions{};
+    inline std::vector<FunctionEntry> functions{};
+
+    inline void register_function(std::string name, const std::int32_t offset) {
+        if (const auto existing = std::ranges::find(functions, name, &FunctionEntry::first);
+            existing != functions.end()) {
+            existing->second = offset;
+        } else {
+            functions.emplace_back(std::move(name), offset);
+        }
+    }
 
     inline void post(scheduler::Task task, const scheduler::Duration delay = {}) {
         tasks::server.once(std::move(task), delay, scripts);
@@ -143,7 +154,7 @@ namespace crystal::gsc {
     template<typename Self, typename... Parts>
     void call(Self& self, const std::string_view function, const Parts&... parts) {
         constexpr auto count = static_cast<std::uint32_t>(sizeof...(Parts));
-        const auto found = functions.find(function);
+        const auto found = std::ranges::find(functions, function, &FunctionEntry::first);
 
         if (found == functions.end()) {
             panic("no script function {}", function);
@@ -200,9 +211,12 @@ namespace crystal::gsc {
     void add(const std::string_view name) {
         using Handler = std::conditional_t<Method<decltype(Run)>, game::ScrBuiltinMethod, game::ScrBuiltinFunction>;
 
-        builtins.emplace_back(name, Handler{[](auto... self) -> void {
-            dispatch(Run, *game::get_entity(self)...);
-        }});
+        builtins.push_back({
+            .name = name,
+            .handler = Handler{[](auto... self) -> void {
+                dispatch(Run, *game::get_entity(self)...);
+            }},
+        });
     }
 }
 

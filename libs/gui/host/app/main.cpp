@@ -109,7 +109,7 @@ namespace crystal::gui::host {
 
             const auto needs_frames = options.screenshot or not options.keys.empty();
 
-            return needs_frames and not options.frames ? std::nullopt : std::optional{options};
+            return needs_frames and not options.frames ? std::nullopt : std::optional{std::move(options)};
         }
 
         void press_scripted(const std::span<const input::Key> keys, const int frame) {

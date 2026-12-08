@@ -114,7 +114,10 @@ namespace crystal::component {
             }
         }
 
-        [[gnu::used, gnu::section(".crystal")]] static constinit inline const Entry registered{install_facets, run_functions};
+        [[gnu::used, gnu::section(".crystal")]] static constinit inline const Entry registered{
+            .install = install_facets,
+            .run = run_functions,
+        };
     };
 
     // Runs one stage of every component linked into the executable: first every facet the plan installs at it, then

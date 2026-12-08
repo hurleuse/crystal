@@ -66,12 +66,28 @@ namespace crystal {
         }
 
         struct InflateState : zng_stream {
+            bool active{};
+
+            void close() {
+                if (std::exchange(active, false)) {
+                    zng_inflateEnd(this);
+                    static_cast<zng_stream&>(*this) = {};
+                }
+            }
+
             ~InflateState() {
-                zng_inflateEnd(this);
+                close();
             }
         };
 
-        Guarded<std::map<const game::ZStream*, InflateState>> inflate_streams{};
+        struct InflateSlot {
+            const game::ZStream* owner{};
+            InflateState state{};
+        };
+
+        constexpr auto max_inflate_streams = 32uz;
+
+        Guarded<std::array<InflateSlot, max_inflate_streams>> inflate_streams{};
 
         std::array<std::uint8_t, 128uz * 1024uz> read_buffer{};
         std::span<const std::uint8_t> buffered{};
@@ -97,16 +113,33 @@ namespace crystal {
                         buffered = {};
                     }
 
-                    inflate_streams.with([&](auto& states) {
-                        states.erase(stream);
-                        auto& state = states[stream];
-                        const auto status = zng_inflateInit2(&state, window_bits);
+                    inflate_streams.with([&](auto& slots) {
+                        auto slot = std::ranges::find(slots, stream, &InflateSlot::owner);
+                        std::int32_t status{};
+
+                        if (slot != slots.end()) {
+                            status = zng_inflateReset2(&slot->state, window_bits);
+                        } else {
+                            slot = std::ranges::find(slots, nullptr, &InflateSlot::owner);
+
+                            if (slot == slots.end()) {
+                                panic("too many active inflate streams");
+                            }
+
+                            static_cast<zng_stream&>(slot->state) = {};
+                            status = zng_inflateInit2(&slot->state, window_bits);
+
+                            if (status == Z_OK) {
+                                slot->owner = stream;
+                                slot->state.active = true;
+                            }
+                        }
 
                         if (status != Z_OK) {
                             panic("zlib-ng could not start inflating ({})", status);
                         }
 
-                        stream->state = &state;
+                        stream->state = &slot->state;
                     });
 
                     stream->total_in = 0u;
@@ -122,7 +155,7 @@ namespace crystal {
                     const auto [stream, flush] = next.arguments;
                     auto& state = *static_cast<InflateState*>(stream->state);
                     const auto discarding = stream->next_out == nullptr;
-                    std::array<std::uint8_t, 16uz * 1024uz> discard{};
+                    std::array<std::uint8_t, 16uz * 1024uz> discard;
                     auto status = Z_OK;
 
                     do {
@@ -156,8 +189,12 @@ namespace crystal {
                 static std::int32_t db_inflate_end(const auto next) {
                     const auto [stream] = next.arguments;
 
-                    inflate_streams.with([stream](auto& states) {
-                        states.erase(stream);
+                    inflate_streams.with([stream](auto& slots) {
+                        if (const auto slot = std::ranges::find(slots, stream, &InflateSlot::owner);
+                            slot != slots.end()) {
+                            slot->state.close();
+                            slot->owner = nullptr;
+                        }
                     });
 
                     stream->state = nullptr;

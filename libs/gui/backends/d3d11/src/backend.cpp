@@ -191,7 +191,14 @@ namespace crystal::gui::d3d11 {
             return {
                 .view = create<ID3D11ShaderResourceView>(device, texture.get(), nullptr),
                 .target = create<ID3D11RenderTargetView>(device, texture.get(), nullptr),
-                .viewport = {0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f},
+                .viewport = {
+                    .TopLeftX = 0.0f,
+                    .TopLeftY = 0.0f,
+                    .Width = static_cast<float>(width),
+                    .Height = static_cast<float>(height),
+                    .MinDepth = 0.0f,
+                    .MaxDepth = 1.0f,
+                },
             };
         }
 
@@ -330,7 +337,14 @@ namespace crystal::gui::d3d11 {
             context.OMSetRenderTargets(1u, &target, nullptr);
             context.RSSetViewports(1u, &level.viewport);
             context.PSSetShader(&shader, nullptr, 0u);
-            bind(context, {source.view.get(), nullptr, nullptr});
+            bind(
+                context,
+                {
+                    .source = source.view.get(),
+                    .frosted = nullptr,
+                    .scene = nullptr,
+                }
+            );
             context.Draw(3u, 0u);
         };
 
@@ -361,6 +375,13 @@ namespace crystal::gui::d3d11 {
 
         context.PSSetShader(gpu.painters[effect.index()].get(), nullptr, 0u);
         context.PSSetConstantBuffers(0u, 1u, &constants);
-        bind(context, {nullptr, gpu.levels[1uz].view.get(), gpu.levels.front().view.get()});
+        bind(
+            context,
+            {
+                .source = nullptr,
+                .frosted = gpu.levels[1uz].view.get(),
+                .scene = gpu.levels.front().view.get(),
+            }
+        );
     }
 }

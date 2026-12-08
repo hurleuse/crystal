@@ -36,11 +36,13 @@ namespace crystal::gui::menu {
 
     using Mode = std::variant<Browsing, Listening, Typing>;
 
+    using Route = std::inplace_vector<std::size_t, 8>;
+
     struct State {
         std::vector<Level> trail;
         bool open{};
         bool refresh_requested{};
-        std::map<std::vector<std::size_t>, Place> remembered{};
+        std::vector<std::pair<Route, Place>> remembered{};
         Mode mode{};
         float presence{};
         float cursor{};
@@ -48,6 +50,7 @@ namespace crystal::gui::menu {
         std::string toast{};
         float toast_left{};
         Mailbox<std::string> toasts{};
+        std::vector<std::string> incoming_toasts{};
     };
 
     [[nodiscard]] constexpr Place moved(const Place place, const std::size_t count, const std::ptrdiff_t steps) {
@@ -66,11 +69,18 @@ namespace crystal::gui::menu {
         };
     }
 
-    static_assert(moved({0uz, 0uz}, 12uz, -1) == Place{11uz, 4uz});
-    static_assert(moved({7uz, 0uz}, 12uz, 1) == Place{8uz, 1uz} and moved({4uz, 4uz}, 12uz, -1) == Place{3uz, 3uz});
-    static_assert(moved({2uz, 0uz}, 3uz, 1) == Place{0uz, 0uz} and moved({9uz, 5uz}, 3uz, 0) == Place{2uz, 0uz});
-    static_assert(moved({8uz, 4uz}, 9uz, 0) == Place{8uz, 1uz} and moved({11uz, 4uz}, 10uz, 1) == Place{0uz, 0uz});
-    static_assert(moved({3uz, 1uz}, 0uz, 1) == Place{3uz, 1uz} and moved({11uz, 4uz}, 12uz, 1) == Place{0uz, 0uz});
+    [[nodiscard]] constexpr Place place(const std::size_t cursor, const std::size_t first) {
+        return {
+            .cursor = cursor,
+            .first = first,
+        };
+    }
+
+    static_assert(moved(place(0uz, 0uz), 12uz, -1) == place(11uz, 4uz));
+    static_assert(moved(place(7uz, 0uz), 12uz, 1) == place(8uz, 1uz) and moved(place(4uz, 4uz), 12uz, -1) == place(3uz, 3uz));
+    static_assert(moved(place(2uz, 0uz), 3uz, 1) == place(0uz, 0uz) and moved(place(9uz, 5uz), 3uz, 0) == place(2uz, 0uz));
+    static_assert(moved(place(8uz, 4uz), 9uz, 0) == place(8uz, 1uz) and moved(place(11uz, 4uz), 10uz, 1) == place(0uz, 0uz));
+    static_assert(moved(place(3uz, 1uz), 0uz, 1) == place(3uz, 1uz) and moved(place(11uz, 4uz), 12uz, 1) == place(0uz, 0uz));
 
     void paint(const State& state, const Style& style);
 }

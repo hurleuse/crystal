@@ -26,24 +26,38 @@ namespace crystal {
             return game::key_get_binding_command(keys::local_client, game::key_get_binding(keys::local_client, key));
         }
 
-        [[nodiscard]] std::vector<game::KeyNum> further_keys(
+        [[nodiscard]] std::inplace_vector<game::KeyNum, shown_keys> further_keys(
             const std::int32_t client,
             const std::string_view command,
             const std::int32_t shown,
             const bool gamepad_only = false
         ) {
+            std::inplace_vector<game::KeyNum, shown_keys> found{};
+
+            if (shown >= shown_keys) {
+                return found;
+            }
+
+            const auto limit = std::min(static_cast<std::size_t>(shown_keys - std::max(shown, 0)), found.capacity());
             const std::scoped_lock _{keys::bindings_lock};
 
-            return keys::all()
-                | std::views::filter([client, command, gamepad_only](const game::KeyNum key) {
-                    const auto current = game::key_get_binding(client, key);
+            for (const auto key : keys::all()) {
+                const auto current = game::key_get_binding(client, key);
 
-                    return is_text(current)
-                        and iequals(trimmed(command::first(text_of(current))), command)
-                        and (not gamepad_only or keys::is_gamepad(key));
-                })
-                | std::views::take(shown_keys - shown)
-                | std::ranges::to<std::vector>();
+                if (
+                    is_text(current)
+                    and iequals(trimmed(command::first(text_of(current))), command)
+                    and (not gamepad_only or keys::is_gamepad(key))
+                ) {
+                    found.push_back(key);
+
+                    if (found.size() == limit) {
+                        break;
+                    }
+                }
+            }
+
+            return found;
         }
 
         void bind(const game::KeyNum key, std::string text) {
@@ -203,7 +217,16 @@ namespace crystal {
                         const std::string_view phrase{name};
                         const auto words = static_cast<std::size_t>(std::ranges::count(phrase, ' ')) + 1uz;
 
-                        if (words <= call.args.size() and iequals(call.args.first(words) | joined(" "), phrase)) {
+                        const auto matches = words <= call.args.size()
+                            and std::ranges::equal(
+                                call.args.first(words),
+                                phrase | std::views::split(' '),
+                                [](const char* const argument, const auto part) {
+                                    return iequals(argument, std::string_view{part});
+                                }
+                            );
+
+                        if (matches) {
                             const auto rest = call.args.subspan(words);
                             const auto key = rest.empty() ? std::nullopt : from_decimal<std::int32_t>(rest.front());
                             game::cl_exec_binding(

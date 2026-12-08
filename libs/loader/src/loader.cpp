@@ -61,7 +61,7 @@ namespace crystal::loader {
         [[gnu::used, gnu::section(".CRT$XLB")]] constinit const PIMAGE_TLS_CALLBACK relay =
             [](void*, const DWORD reason, void*) {
                 if (auto* const game = hosted.load()) {
-                    notify(Module{game}, reason);
+                    notify(Module{.handle = game}, reason);
                 }
             };
 
@@ -79,8 +79,8 @@ namespace crystal::loader {
         }
 
         // Binds what the game imports, each name to its replacement where it has one, and gives the names replaced.
-        [[nodiscard]] std::set<std::string> bind_imports(const Module game, const Imports& imports) {
-            std::set<std::string> replaced{};
+        [[nodiscard]] std::vector<std::string_view> bind_imports(const Module game, const Imports& imports) {
+            std::vector<std::string_view> replaced{};
 
             const auto libraries = until_zero(
                 game.directory<const IMAGE_IMPORT_DESCRIPTOR>(IMAGE_DIRECTORY_ENTRY_IMPORT),
@@ -104,7 +104,7 @@ namespace crystal::loader {
                         const auto replacement = imports.replacement(name);
 
                         if (replacement) {
-                            replaced.emplace(name);
+                            replaced.emplace_back(name);
                         }
 
                         // A replaced import is not looked up: the library may not export it at all.
@@ -122,6 +122,10 @@ namespace crystal::loader {
                 checked<LastError>(::VirtualProtect, thunks.data(), thunks.size_bytes(), previous, &previous);
             }
 
+            std::ranges::sort(replaced);
+            const auto extra = std::ranges::unique(replaced);
+            replaced.erase(extra.begin(), extra.end());
+
             return replaced;
         }
     }
@@ -134,7 +138,7 @@ namespace crystal::loader {
         Imports imports,
         void (*const loaded)()
     ) {
-        const auto asked = imports.names() | std::ranges::to<std::vector<std::string>>();
+        const auto asked = imports.names() | std::ranges::to<std::vector<std::string_view>>();
 
         // These two stand in for functions of the C runtime, which not every game imports.
         ::_initialize_onexit_table(&game_exit_handlers);
@@ -155,8 +159,8 @@ namespace crystal::loader {
 
         // A replacement the mod asked for and the game never calls would be dead code that reads like a fix.
         const auto unbound = asked
-            | std::views::filter([&replaced](const std::string& name) {
-                return not replaced.contains(name);
+            | std::views::filter([&replaced](const std::string_view name) {
+                return not std::ranges::binary_search(replaced, name);
             })
             | std::ranges::to<std::vector>();
 

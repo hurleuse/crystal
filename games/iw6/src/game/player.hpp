@@ -53,8 +53,8 @@ namespace crystal::player {
     }
 
     template<typename... Parts>
-    void call(const std::size_t client, const std::string_view function, const Parts... parts) {
-        order(client, [function, parts...](game::Gentity& player) {
+    void call(const std::size_t client, const std::string_view function, Parts... parts) {
+        order(client, [function, ...parts = std::move(parts)](game::Gentity& player) {
             gsc::call(player, function, parts...);
         });
     }

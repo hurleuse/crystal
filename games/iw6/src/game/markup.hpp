@@ -40,8 +40,8 @@ namespace crystal::markup {
         [[nodiscard]] constexpr bool operator==(const Run&) const = default;
     };
 
-    [[nodiscard]] constexpr std::vector<Run> runs(const std::string_view line) {
-        std::vector<Run> found{};
+    template<typename Emit>
+    constexpr void for_each_run(const std::string_view line, Emit&& emit) {
         std::optional<std::size_t> color{};
         auto start = 0uz;
 
@@ -55,7 +55,10 @@ namespace crystal::markup {
             }
 
             if (offset > start) {
-                found.push_back({color, line.substr(start, offset - start)});
+                emit(Run{
+                    .color = color,
+                    .text = line.substr(start, offset - start),
+                });
             }
 
             color = color_code(sequence).or_else([color] {
@@ -64,16 +67,45 @@ namespace crystal::markup {
             offset += size;
             start = offset;
         }
+    }
+
+    [[nodiscard]] constexpr std::vector<Run> runs(const std::string_view line) {
+        std::vector<Run> found{};
+
+        for_each_run(line, [&found](const Run run) {
+            found.push_back(run);
+        });
 
         return found;
     }
 
     [[nodiscard]] constexpr std::string stripped(const std::string_view line) {
-        return runs(line) | std::views::transform(&Run::text) | std::views::join | std::ranges::to<std::string>();
+        std::string plain{};
+        plain.reserve(line.size());
+
+        for_each_run(line, [&plain](const Run run) {
+            plain.append(run.text);
+        });
+
+        return plain;
     }
 
     static_assert(control_size("^\x01\x20\x20\x03" "abc") == 8uz and control_size("^ ") == 0uz);
-    static_assert(runs("a^1b^ c") == std::vector<Run>{{{}, "a"}, {1uz, "b^ c"}});
-    static_assert(runs("^2").empty() and runs("^1^2hi") == std::vector<Run>{{2uz, "hi"}});
+    static_assert(runs("a^1b^ c") == std::vector<Run>{
+        {
+            .color = {},
+            .text = "a",
+        },
+        {
+            .color = 1uz,
+            .text = "b^ c",
+        },
+    });
+    static_assert(runs("^2").empty() and runs("^1^2hi") == std::vector<Run>{
+        {
+            .color = 2uz,
+            .text = "hi",
+        },
+    });
     static_assert(stripped("^3Gold^7") == "Gold" and stripped("\x14Slot\x15") == "Slot");
 }

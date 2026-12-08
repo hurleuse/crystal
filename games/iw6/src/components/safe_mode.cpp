@@ -14,13 +14,15 @@ namespace crystal {
             return handle != nullptr
                 and ::WaitForSingleObject(handle.get(), 0) == WAIT_TIMEOUT
                 and ::QueryFullProcessImageNameW(handle.get(), 0, image.data(), &size)
-                and std::filesystem::path{image.substr(0uz, size)}.filename() == Module::self().path().filename();
+                and std::filesystem::path{std::wstring_view{image.data(), size}}.filename()
+                    == Module::self().path().filename();
         }
 
         // The game keeps its process id in this marker while it runs and offers safe mode when it starts and finds
         // one. Removing a marker left by a run that is gone answers that question with No.
         void remove_stale_marker() {
-            const auto marker = std::filesystem::path{L"__"} += Module::self().path().stem();
+            std::filesystem::path marker{L"__"};
+            marker += Module::self().path().stem();
             DWORD owner{};
             const bool read{
                 std::ifstream{marker, std::ios::binary}.read(reinterpret_cast<char*>(&owner), sizeof(owner))

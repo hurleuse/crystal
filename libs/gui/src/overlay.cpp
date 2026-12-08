@@ -4,8 +4,11 @@
 #include "gui/theme.hpp"
 
 namespace crystal::gui {
-    std::vector<Run> unmarked(const std::string_view line) {
-        return {{{}, line}};
+    void unmarked(const std::string_view line, const std::function_ref<void(Run)> emit) {
+        emit({
+            .color = {},
+            .text = line,
+        });
     }
 
     Context::Context(const Markup markup) {
@@ -26,7 +29,10 @@ namespace crystal::gui {
 
     Context::~Context() {
         current.markup = unmarked;
-        input::enforced.with(&input::Claims::clear);
+        input::enforced.with([](input::Claims& last) {
+            last.clear();
+            input::enforced_everything.store(false, std::memory_order_release);
+        });
         ImGui::DestroyContext();
     }
 
@@ -43,9 +49,7 @@ namespace crystal::gui {
         io.AddFocusEvent(focused);
         io.AddMousePosEvent(cursor.x, cursor.y);
 
-        for (const auto& event : input::pending.collect()) {
-            event(io);
-        }
+        input::drain_pending(io);
 
         backend.begin_frame();
         ImGui::NewFrame();
@@ -55,6 +59,7 @@ namespace crystal::gui {
         io.MouseDrawCursor = input::claims.everything;
         input::enforced.with([](input::Claims& last) {
             std::swap(last, input::claims);
+            input::enforced_everything.store(last.everything, std::memory_order_release);
         });
         input::claims.clear();
 

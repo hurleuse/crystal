@@ -8,9 +8,9 @@ namespace crystal {
             game::LuaFile file;
         } served{};
 
-        std::int32_t reported(game::LuaState* const state, const std::int32_t status) {
+        std::int32_t reported(game::LuaState& state, const std::int32_t status) {
             if (status != 0) {
-                const auto* const message = game::hksi_lua_tolstring(state, -1, nullptr);
+                const auto* const message = game::hksi_lua_tolstring(&state, -1, nullptr);
 
                 log::error("lua error: {}", message != nullptr ? message : "not a string");
             }
@@ -34,7 +34,7 @@ namespace crystal {
                         return next();
                     }
 
-                    return reported(state, game::hksi_hksl_loadbuffer(state, options, text.data(), text.size(), chunk));
+                    return reported(*state, game::hksi_hksl_loadbuffer(state, options, text.data(), text.size(), chunk));
                 }
 
                 static void lui_cod_init(const auto next) {
@@ -47,7 +47,7 @@ namespace crystal {
                         const auto asset = formatted("{}.lua", script);
 
                         if (game::lual_loadfile_fast_file(state, asset.c_str()) != 0
-                            or reported(state, game::hksi_lua_pcall(state, 0, 0, 0)) != 0) {
+                            or reported(*state, game::hksi_lua_pcall(state, 0, 0, 0)) != 0) {
                             game::lua_remove(state, -1);
                         }
                     }

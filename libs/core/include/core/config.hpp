@@ -30,7 +30,7 @@ namespace crystal::config {
 
         template<typename... Parts>
         [[nodiscard]] auto view() const {
-            return std::conditional_t<sizeof...(Parts) == 0uz, View<T, T>, View<T, Parts...>>{{snapshot()}};
+            return std::conditional_t<sizeof...(Parts) == 0uz, View<T, T>, View<T, Parts...>>{.root = snapshot()};
         }
 
         template<typename F>
@@ -62,6 +62,7 @@ namespace crystal::config {
     private:
         std::filesystem::path file_;
         std::optional<std::string> saved_;
+        std::shared_ptr<const T> synced_;
     };
 }
 

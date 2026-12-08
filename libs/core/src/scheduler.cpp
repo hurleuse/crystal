@@ -1,14 +1,27 @@
 namespace crystal::scheduler {
     void Queue::once(Task task, const Duration delay, const Scope& scope) {
-        posted_.post({std::move(task), delay, std::nullopt, &scope, scope.generation});
+        posted_.post({
+            .task = std::move(task),
+            .wait = delay,
+            .period = std::nullopt,
+            .scope = &scope,
+            .generation = scope.generation,
+        });
     }
 
     void Queue::loop(Task task, const Duration period, const Scope& scope) {
-        posted_.post({std::move(task), Duration::zero(), period, &scope, scope.generation});
+        posted_.post({
+            .task = std::move(task),
+            .wait = Duration::zero(),
+            .period = period,
+            .scope = &scope,
+            .generation = scope.generation,
+        });
     }
 
     void Queue::run(const Duration elapsed) {
-        std::ignore = advance(posted_.collect(), elapsed);
+        posted_.collect(arrived_);
+        std::ignore = advance(elapsed);
     }
 
     void Queue::serve() {
@@ -16,18 +29,20 @@ namespace crystal::scheduler {
         std::optional<Duration> next{};
 
         while (true) {
-            next = advance(posted_.await(next), watch.lap());
+            posted_.await(next, arrived_);
+            next = advance(watch.lap());
         }
     }
 
-    std::optional<Duration> Queue::advance(std::vector<Job> arrived, const Duration elapsed) {
+    std::optional<Duration> Queue::advance(const Duration elapsed) {
         std::erase_if(jobs_, std::not_fn(&Job::wait));
 
         for (auto& job : jobs_) {
             *job.wait -= elapsed;
         }
 
-        jobs_.append_range(arrived | std::views::as_rvalue);
+        jobs_.append_range(arrived_ | std::views::as_rvalue);
+        arrived_.clear();
 
         // A task can leave by a longjmp, as a game engine's error handling does, and never return here. So a job is
         // rescheduled before it runs: one that ran once must not run again on the next pass.

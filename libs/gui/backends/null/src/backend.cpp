@@ -43,7 +43,9 @@ namespace crystal::gui::null {
     void Backend::begin_frame() {}
 
     void Backend::render(ImDrawData& frame) {
-        recorded_ = {};
+        recorded_.indices = 0uz;
+        recorded_.captures = 0uz;
+        recorded_.applied.clear();
 
         if (frame.Textures != nullptr) {
             for (auto* const texture : *frame.Textures) {

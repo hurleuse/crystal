@@ -5,10 +5,12 @@ namespace crystal {
     namespace {
         struct Script {
             std::string text;
-            std::int64_t waiting;
+            std::size_t offset{};
+            std::int64_t waiting{};
         };
 
         std::vector<Script> scripts{};
+        std::vector<std::string> incoming{};
         auto current = static_cast<Script*>(nullptr);
 
         [[nodiscard]] std::optional<const char*> only_argument() {
@@ -21,7 +23,8 @@ namespace crystal {
             if (current == nullptr) {
                 command::execute(std::move(text));
             } else {
-                current->text = formatted("{}\n{}", text, current->text);
+                current->text = formatted("{}\n{}", text, std::string_view{current->text}.substr(current->offset));
+                current->offset = 0uz;
             }
         }
 
@@ -41,31 +44,41 @@ namespace crystal {
                         return;
                     }
 
-                    for (auto& text : command::pending.collect()) {
-                        scripts.emplace_back(std::move(text), 0);
+                    command::pending.collect(incoming);
+
+                    for (auto& text : incoming) {
+                        scripts.push_back({.text = std::move(text)});
                     }
+
+                    incoming.clear();
 
                     for (auto& script : scripts) {
                         const ScopedValue _{current, &script};
                         --script.waiting;
 
-                        while (not script.text.empty() and script.waiting <= 0) {
-                            const std::string line{command::first(script.text)};
-                            script.text.erase(0uz, line.size() + 1uz);
+                        while (script.offset < script.text.size() and script.waiting <= 0) {
+                            const auto line = command::first(std::string_view{script.text}.substr(script.offset));
+                            script.offset = std::min(script.offset + line.size() + 1uz, script.text.size());
 
-                            game::cmd_execute_single_command(client, controller, line.c_str());
+                            if (line.size() < 1024uz) {
+                                std::array<char, 1024uz> buffer{};
+                                game::cmd_execute_single_command(client, controller, copy_terminated(buffer, line).c_str());
+                            } else {
+                                game::cmd_execute_single_command(client, controller, std::string{line}.c_str());
+                            }
                         }
                     }
 
                     std::erase_if(scripts, [](const Script& script) {
-                        return script.text.empty();
+                        return script.offset >= script.text.size();
                     });
                 }
 
                 static void cbuf_init(const auto next) {
                     next();
                     scripts.clear();
-                    std::ignore = command::pending.collect();
+                    command::pending.collect(incoming);
+                    incoming.clear();
                 }
 
                 static void cmd_com_error_cleanup(const auto next) {
@@ -75,14 +88,14 @@ namespace crystal {
                 }
 
                 static void cmd_exec_f(const auto next) {
-                    const auto text = only_argument().and_then([](const std::string_view name) {
+                    auto text = only_argument().and_then([](const std::string_view name) {
                         std::filesystem::path path{name};
 
                         return files::read(path.has_extension() ? path : path.replace_extension(".cfg"));
                     });
 
                     if (text) {
-                        return run(*text);
+                        return run(std::move(*text));
                     }
 
                     const ScopedValue _{command::stock_config, true};

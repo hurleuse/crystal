@@ -16,31 +16,54 @@ namespace crystal {
         };
 
         constexpr auto axes = std::to_array<Axes>({
-            {&Settings::Location::origin, {"X", "Y", "Z"}, {-65536.0f, 65536.0f, 1.0f}},
-            {&Settings::Location::angles, {"Pitch", "Yaw", "Roll"}, {-180.0f, 180.0f, 1.0f}},
+            {
+                .vector = &Settings::Location::origin,
+                .labels = {"X", "Y", "Z"},
+                .range = {
+                    .min = -65536.0f,
+                    .max = 65536.0f,
+                    .step = 1.0f,
+                },
+            },
+            {
+                .vector = &Settings::Location::angles,
+                .labels = {"Pitch", "Yaw", "Roll"},
+                .range = {
+                    .min = -180.0f,
+                    .max = 180.0f,
+                    .step = 1.0f,
+                },
+            },
         });
 
         template<typename Binds>
         [[nodiscard]] std::vector<gui::menu::Row> location_rows() {
             const std::string map{level::map_name()};
-            std::vector<gui::menu::Row> rows{{"Save", gui::menu::Action{Binds::save_location}}};
+            std::vector<gui::menu::Row> rows{};
+            rows.emplace_back("Save", gui::menu::Action{.run = Binds::save_location});
 
             if (not saved_on_map(&Settings::Map::location)) {
                 return rows;
             }
 
-            rows.emplace_back("Load", gui::menu::Action{Binds::load_location});
+            rows.emplace_back("Load", gui::menu::Action{.run = Binds::load_location});
 
             for (const auto& [vector, labels, range] : axes) {
                 for (const auto& [index, label] : labels | std::views::enumerate) {
-                    const auto value = gui::menu::bound<float>(
+                    auto value = gui::menu::bound<float>(
                         stored_settings(),
                         [map, vector, slot = static_cast<std::size_t>(index)](auto& all) -> auto& {
                             return (all.maps.at(map).location.value().*vector)[slot];
                         }
                     );
 
-                    rows.emplace_back(label, gui::menu::Slider{value, range});
+                    rows.emplace_back(
+                        label,
+                        gui::menu::Slider{
+                            .value = std::move(value),
+                            .range = range,
+                        }
+                    );
                 }
             }
 
@@ -62,7 +85,11 @@ namespace crystal {
                             command::execute(formatted("cg_fov {}", degrees));
                         },
                     },
-                    .range = {narrowest, widest, 5.0f},
+                    .range = {
+                        .min = narrowest,
+                        .max = widest,
+                        .step = 5.0f,
+                    },
                 },
             };
         }
@@ -137,12 +164,10 @@ namespace crystal {
                         return player::connected(player::local());
                     };
 
-                    rows.append_range(std::to_array({
-                        fov_row(),
-                        gui::menu::submenu("Location", connected, location_rows<Binds>, menu::disconnected),
-                        gui::menu::submenu("Game State", connected, game_state::rows, menu::disconnected),
-                        class_editor::row(),
-                    }));
+                    rows.push_back(fov_row());
+                    rows.push_back(gui::menu::submenu("Location", connected, location_rows<Binds>, menu::disconnected));
+                    rows.push_back(gui::menu::submenu("Game State", connected, game_state::rows, menu::disconnected));
+                    rows.push_back(class_editor::row());
 
                     return rows;
                 }

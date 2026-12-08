@@ -4,20 +4,38 @@
 namespace crystal {
     namespace {
         // Text between brackets is not drawn, and what follows a star is drawn in red.
-        [[nodiscard]] std::vector<gui::Run> starred(const std::string_view line) {
+        void starred(const std::string_view line, const std::function_ref<void(gui::Run)> emit) {
             const auto open = line.find('[');
             const auto close = line.find(']');
             const auto star = line.find('*');
 
             if (open != std::string_view::npos and close != std::string_view::npos) {
-                return {{{}, line.substr(0uz, open)}, {{}, line.substr(close + 1uz)}};
+                emit({
+                    .color = {},
+                    .text = line.substr(0uz, open),
+                });
+                emit({
+                    .color = {},
+                    .text = line.substr(close + 1uz),
+                });
+
+                return;
             }
 
             if (star != std::string_view::npos) {
-                return {{{}, line.substr(0uz, star)}, {gui::theme::red, line.substr(star + 1uz)}};
+                emit({
+                    .color = {},
+                    .text = line.substr(0uz, star),
+                });
+                emit({
+                    .color = gui::theme::red,
+                    .text = line.substr(star + 1uz),
+                });
+
+                return;
             }
 
-            return gui::unmarked(line);
+            gui::unmarked(line, emit);
         }
 
         [[nodiscard]] float width_of(tested::Stage& stage, float& measured, const std::string_view line) {
@@ -52,7 +70,15 @@ namespace crystal {
 
                 const auto drawn = [&](const std::string_view line) {
                     stage.paint = [line] {
-                        gui::Canvas::screen().text({100.0f, 100.0f}, line, {gui::Font::geist, 20.0f, gui::theme::text});
+                        gui::Canvas::screen().text(
+                            {100.0f, 100.0f},
+                            line,
+                            {
+                                .font = gui::Font::geist,
+                                .size = 20.0f,
+                                .color = gui::theme::text,
+                            }
+                        );
                     };
                     stage.frame();
 

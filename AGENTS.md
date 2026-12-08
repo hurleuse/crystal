@@ -2,6 +2,12 @@
 
 - Shared libraries are under `libs/` and one mod per game under `games/`; every mod is built as `crystal.exe`. Build with `cmake --preset default`, then `cmake --build --preset default` (or `--preset iw6` for one mod); the output is `build/bin/<game>/crystal.exe`. The build ends with `tools/lint.py`, which holds the house rules as checks: `python tools/lint.py --rules` prints them with examples. `ctest --preset default` runs the tests; each library and mod keeps its own in a `tests` folder ([docs/architecture.md](docs/architecture.md)).
 
+- Hot and per-frame paths (rendering, input, frame/server ticks, and frequently fired hooks) do not allocate on the heap: use `std::array`, `std::inplace_vector`, non-owning views (`std::span`, `std::string_view`, `cstring_view`), `constexpr` tables, or reused buffers instead of building fresh `std::vector`, `std::string`, or `std::format` allocations every frame. Prefer flat, fixed-capacity, or directly indexed storage over node-based containers: avoid `std::unordered_*`, `std::list`, `std::forward_list`, and multi-containers outright, and use `std::map` or `std::set` only when ordered keys or dynamic config serialization require one.
+
+- Do not add fine-grained or speculative mutexes. Keep state owned by a single thread whenever possible and cross threads through `scheduler::Queue` (such as a mod's `tasks.hpp` queues), `Mailbox`, `config::Live` snapshots, or `std::atomic`; when mutable state is genuinely shared across threads, keep it coarse-grained in `Guarded<T>` rather than scattering locks per field or helper.
+
+- Validate external inputs, game pointers, and OS or I/O results once at the boundary (`checked` / `panic` for violated invariants, `std::optional` where absence is a real state). Encode validated invariants in the types passed inward — references, `std::span`, `std::string_view`, or `cstring_view` instead of nullable pointers — and do not repeat `nullptr` or defensive error checks on already-validated data.
+
 - Before a change of more than a few lines is committed, a fresh subagent that has seen only the diff and these rules looks for what is wrong with it, and what it finds is settled first.
 
 - Throwaway probes and test scripts stay out of any commit and out of the game folder.

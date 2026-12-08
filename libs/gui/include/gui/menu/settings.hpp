@@ -37,10 +37,20 @@ namespace crystal::gui::menu {
             .get = [&live, focus] {
                 return focus(*live.snapshot());
             },
-            .set = [&live, focus](const Field& value) {
+            .set = [&live, focus](Field value) {
                 live.edit([&](Root& root) {
-                    focus(root) = value;
+                    focus(root) = std::move(value);
                 });
+            },
+            .visit = [&live, focus](const std::function_ref<void(const T&)> use) {
+                const auto snapshot = live.snapshot();
+
+                if constexpr (std::same_as<T, Field>) {
+                    use(focus(*snapshot));
+                } else {
+                    const T value = static_cast<T>(focus(*snapshot));
+                    use(value);
+                }
             },
         };
     }
@@ -52,26 +62,38 @@ namespace crystal::gui::menu {
     [[nodiscard]] Row row_at(config::Live<Root>& live) {
         static constexpr auto member = Path...[sizeof...(Path) - 1uz];
         using Field = [: std::meta::type_of(member) :];
-        const auto title = caption<member>();
+        auto title = caption<member>();
         constexpr auto focus = [](auto& root) -> auto& {
             return reflect::field_at<Path...>(root);
         };
 
         if constexpr (std::same_as<Field, bool>) {
-            return {title, Toggle{bound<bool>(live, focus)}};
+            return {std::move(title), Toggle{.state = bound<bool>(live, focus)}};
         } else if constexpr (std::same_as<Field, input::Binding>) {
-            return {title, Keys{bound<input::Binding>(live, focus)}};
+            return {std::move(title), Keys{.binding = bound<input::Binding>(live, focus)}};
         } else if constexpr (std::same_as<Field, std::string>) {
-            return {title, Text{bound<std::string>(live, focus), 32uz}};
+            return {
+                std::move(title),
+                Text{
+                    .value = bound<std::string>(live, focus),
+                    .limit = 32uz,
+                },
+            };
         } else if constexpr (reflect::Enumeration<Unwrapped<Field>>) {
-            return {title, choice(bound<Field>(live, focus))};
+            return {std::move(title), choice(bound<Field>(live, focus))};
         } else if constexpr (std::is_arithmetic_v<Field>) {
             static constexpr auto range = reflect::annotation_of<Range>(member);
             static_assert(range.has_value(), "a number that is a row of the menu says its Range");
 
-            return {title, Slider{bound<float>(live, focus), *range}};
+            return {
+                std::move(title),
+                Slider{
+                    .value = bound<float>(live, focus),
+                    .range = *range,
+                },
+            };
         } else {
-            return submenu(title, [&live] {
+            return submenu(std::move(title), [&live] {
                 return rows_at<Path...>(live);
             });
         }

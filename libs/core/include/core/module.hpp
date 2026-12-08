@@ -9,11 +9,11 @@ namespace crystal {
         HMODULE handle;
 
         [[nodiscard]] static Module self() {
-            return Module{reinterpret_cast<HMODULE>(__ImageBase)};
+            return Module{.handle = reinterpret_cast<HMODULE>(__ImageBase)};
         }
 
         [[nodiscard]] static Module load(const std::filesystem::path& file) {
-            return Module{checked<LastError>(::LoadLibraryW, file.c_str())};
+            return Module{.handle = checked<LastError>(::LoadLibraryW, file.c_str())};
         }
 
         [[nodiscard]] std::filesystem::path path() const {

@@ -18,12 +18,17 @@ namespace crystal {
     [[nodiscard]] constexpr auto joined(const std::string_view separator) {
         return RangeClosure{[separator]<std::ranges::input_range Parts>(Parts&& parts) {
             std::string result{};
+            bool first{true};
 
             for (auto&& part : parts) {
-                result.append(separator).append(std::string_view{part});
+                if (not std::exchange(first, false)) {
+                    result.append(separator);
+                }
+
+                result.append(std::string_view{part});
             }
 
-            return result.erase(0uz, separator.size());
+            return result;
         }};
     }
 
@@ -31,25 +36,48 @@ namespace crystal {
         const std::string_view identifier,
         const std::span<const std::string_view> acronyms = {}
     ) {
-        return identifier
-            | std::views::split('_')
-            | std::views::filter(std::not_fn(std::ranges::empty))
-            | std::views::enumerate
-            | std::views::transform([acronyms](const auto& entry) {
-                const auto& [index, word] = entry;
-                std::string text{std::from_range, word};
-                const auto minor = index != 0
-                    and one_of(text, "a", "an", "and", "at", "for", "in", "of", "on", "the", "to");
-                const auto raised = std::ranges::contains(acronyms, text) ? text.size() : minor ? 0uz : 1uz;
-                std::ranges::transform(text | std::views::take(raised), text.begin(), ascii_upper);
+        std::string result{};
+        result.reserve(identifier.size());
+        std::size_t index{};
 
-                return text;
-            })
-            | joined(" ");
+        for (const auto part : identifier | std::views::split('_')) {
+            const std::string_view word{part};
+
+            if (word.empty()) {
+                continue;
+            }
+
+            if (index != 0uz) {
+                result.push_back(' ');
+            }
+
+            const auto start = result.size();
+            result.append(word);
+
+            const auto minor = index != 0uz
+                and one_of(word, "a", "an", "and", "at", "for", "in", "of", "on", "the", "to");
+            const auto raised = std::ranges::contains(acronyms, word) ? word.size() : minor ? 0uz : 1uz;
+
+            for (const auto offset : std::views::iota(0uz, raised)) {
+                result[start + offset] = ascii_upper(result[start + offset]);
+            }
+
+            ++index;
+        }
+
+        return result;
     }
 
     [[nodiscard]] constexpr std::string elided(const std::string_view line, const std::size_t limit) {
-        return line.size() <= limit ? std::string{line} : std::string{line.substr(0uz, limit)} + "...";
+        if (line.size() <= limit) {
+            return std::string{line};
+        }
+
+        std::string result{};
+        result.reserve(limit + 3uz);
+        result.append(line.substr(0uz, limit)).append("...");
+
+        return result;
     }
 
     constexpr CStringView copy_terminated(const std::span<char> buffer, const std::string_view text) {
@@ -107,6 +135,14 @@ namespace crystal {
 
     template<typename T>
     [[nodiscard]] constexpr bool begins_decimal(const std::string_view text) {
+        if (text.size() < 63uz) {
+            std::array<char, 64> buffer{};
+            std::ranges::copy(text, buffer.begin());
+            buffer[text.size()] = '0';
+
+            return from_decimal<T>({buffer.data(), text.size() + 1uz}).has_value();
+        }
+
         return from_decimal<T>(std::string{text} + '0').has_value();
     }
 

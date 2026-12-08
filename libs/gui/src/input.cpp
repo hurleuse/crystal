@@ -8,6 +8,40 @@ namespace crystal::gui::input {
         static_assert(ImGuiKey_RightSuper - ImGuiKey_LeftCtrl == modifiers * 2 - 1);
         static_assert(ImGuiMod_Super == ImGuiMod_Ctrl << (ImGuiKey_LeftSuper - ImGuiKey_LeftCtrl));
         static_assert(ImGuiMod_Shift == ImGuiMod_Ctrl << ((ImGuiKey_RightShift - ImGuiKey_LeftCtrl) % modifiers));
+
+        [[nodiscard]] bool chord_pressed(const Chord& chord, const bool repeat) {
+            return std::ranges::all_of(chord, ImGui::IsKeyDown)
+                and std::ranges::any_of(chord, std::bind_back(ImGui::IsKeyPressed, repeat));
+        }
+
+        void append(std::span<char> buffer, std::size_t& written, const std::string_view piece) {
+            const auto count = std::min(piece.size(), buffer.size() - written);
+            std::ranges::copy(piece.substr(0uz, count), buffer.data() + written);
+            written += count;
+        }
+
+        void apply_event(const KeyEvent event, ImGuiIO& io) {
+            if (on_mouse(event.key)) {
+                return io.AddMouseButtonEvent(event.key - ImGuiKey_MouseLeft, event.down);
+            }
+
+            if (between(event.key, ImGuiKey_LeftCtrl, ImGuiKey_RightSuper)) {
+                io.AddKeyEvent(
+                    static_cast<Key>(ImGuiMod_Ctrl << ((event.key - ImGuiKey_LeftCtrl) % modifiers)),
+                    event.down
+                );
+            }
+
+            io.AddKeyEvent(event.key, event.down);
+        }
+
+        void apply_event(const WheelEvent event, ImGuiIO& io) {
+            io.AddMouseWheelEvent(0.0f, event.steps);
+        }
+
+        void apply_event(const CharEvent event, ImGuiIO& io) {
+            io.AddInputCharacterUTF16(event.unit);
+        }
     }
 
     std::optional<Key> key_named(const std::string_view name) {
@@ -16,51 +50,90 @@ namespace crystal::gui::input {
         });
     }
 
-    std::string described(const Binding& binding) {
+    std::string_view describe(const Binding& binding, const std::span<char> buffer) {
         constexpr std::string_view device{"Gamepad"};
+        std::size_t written{};
 
-        return binding
-            | std::views::transform([&](const Chord& chord) {
-                return chord
-                    | std::views::transform([&](const Key key) {
-                        const std::string_view name{ImGui::GetKeyName(key)};
+        for (const auto [chord_index, chord] : std::views::enumerate(binding)) {
+            if (chord_index != 0z) {
+                append(buffer, written, ", ");
+            }
 
-                        return name.substr(name.starts_with(device) ? device.size() : 0uz);
-                    })
-                    | joined(" + ");
-            })
-            | joined(", ");
+            for (const auto [key_index, key] : std::views::enumerate(chord)) {
+                if (key_index != 0z) {
+                    append(buffer, written, " + ");
+                }
+
+                const std::string_view name{ImGui::GetKeyName(key)};
+                append(buffer, written, name.substr(name.starts_with(device) ? device.size() : 0uz));
+            }
+        }
+
+        return {buffer.data(), written};
+    }
+
+    std::string described(const Binding& binding) {
+        std::array<char, 256> buffer{};
+
+        return std::string{describe(binding, buffer)};
+    }
+
+    bool pressed(const Key key, const bool repeat) {
+        return ImGui::IsKeyDown(key) and ImGui::IsKeyPressed(key, repeat);
     }
 
     bool pressed(const Binding& binding, const bool repeat) {
-        return std::ranges::any_of(binding, [&](const Chord& chord) {
-            return std::ranges::all_of(chord, ImGui::IsKeyDown)
-                and std::ranges::any_of(chord, std::bind_back(ImGui::IsKeyPressed, repeat));
+        return std::ranges::any_of(binding, [repeat](const Chord& chord) {
+            return chord_pressed(chord, repeat);
         });
     }
 
     bool pressed_on_gamepad(const Binding& binding) {
-        return pressed(binding | std::views::filter([](const Chord& chord) {
-            return std::ranges::all_of(chord, on_gamepad);
-        }) | std::ranges::to<Binding>());
+        return std::ranges::any_of(binding, [](const Chord& chord) {
+            return std::ranges::all_of(chord, on_gamepad) and chord_pressed(chord, false);
+        });
     }
 
-    std::vector<Key> newly_pressed() {
-        return key_span(ImGuiKey_NamedKey_BEGIN, ImGuiKey_MouseLeft)
-            | std::views::filter(std::bind_back(ImGui::IsKeyPressed, false))
-            | std::ranges::to<std::vector>();
+    std::inplace_vector<Key, 16> newly_pressed() {
+        std::inplace_vector<Key, 16> keys{};
+
+        for (const auto key : key_span(ImGuiKey_NamedKey_BEGIN, ImGuiKey_MouseLeft)) {
+            if (ImGui::IsKeyPressed(key, false) and keys.size() < keys.capacity()) {
+                keys.push_back(key);
+            }
+        }
+
+        return keys;
     }
 
-    std::string typed() {
-        return ImGui::GetIO().InputQueueCharacters
-            | std::views::filter([](const ImWchar unit) {
-                return between(unit, ' ', '~');
-            })
-            | std::ranges::to<std::string>();
+    std::inplace_vector<char, 32> typed() {
+        std::inplace_vector<char, 32> text{};
+
+        for (const auto unit : ImGui::GetIO().InputQueueCharacters) {
+            if (between(unit, ' ', '~') and text.size() < text.capacity()) {
+                text.push_back(static_cast<char>(unit));
+            }
+        }
+
+        return text;
+    }
+
+    bool take(const Key key, const bool repeat) {
+        claims.chords.emplace_back(ClaimedChord{key});
+
+        return not ImGui::GetIO().WantCaptureKeyboard and pressed(key, repeat);
     }
 
     bool take(const Binding& binding, const bool repeat) {
-        claims.chords.append_range(binding);
+        for (const auto& chord : binding) {
+            ClaimedChord entry{};
+
+            for (const auto key : chord | std::views::take(entry.capacity())) {
+                entry.push_back(key);
+            }
+
+            claims.chords.push_back(entry);
+        }
 
         return not ImGui::GetIO().WantCaptureKeyboard and pressed(binding, repeat);
     }
@@ -72,38 +145,42 @@ namespace crystal::gui::input {
     }
 
     bool claimed(const Key key, const std::span<const Key> held) {
+        if (enforced_everything.load(std::memory_order_acquire)) {
+            return true;
+        }
+
         return enforced.with([&](const Claims& last) {
             return withholds(last, key, held);
         });
     }
 
     bool claimed_everything() {
-        return enforced.with(&Claims::everything);
+        return enforced_everything.load(std::memory_order_acquire);
     }
 
     void post_key(const Key key, const bool down) {
-        pending.post([=](ImGuiIO& io) {
-            if (on_mouse(key)) {
-                return io.AddMouseButtonEvent(key - ImGuiKey_MouseLeft, down);
-            }
-
-            if (between(key, ImGuiKey_LeftCtrl, ImGuiKey_RightSuper)) {
-                io.AddKeyEvent(static_cast<Key>(ImGuiMod_Ctrl << ((key - ImGuiKey_LeftCtrl) % modifiers)), down);
-            }
-
-            io.AddKeyEvent(key, down);
+        pending.post(KeyEvent{
+            .key = key,
+            .down = down,
         });
     }
 
     void post_wheel(const float steps) {
-        pending.post([=](ImGuiIO& io) {
-            io.AddMouseWheelEvent(0.0f, steps);
-        });
+        pending.post(WheelEvent{.steps = steps});
     }
 
     void post_character(const wchar_t unit) {
-        pending.post([=](ImGuiIO& io) {
-            io.AddInputCharacterUTF16(unit);
-        });
+        pending.post(CharEvent{.unit = unit});
+    }
+
+    void drain_pending(ImGuiIO& io) {
+        static std::vector<Event> events{};
+        pending.collect(events);
+
+        for (const auto& event : events) {
+            std::visit([&io](const auto& item) {
+                apply_event(item, io);
+            }, event);
+        }
     }
 }

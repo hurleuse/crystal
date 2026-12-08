@@ -11,7 +11,10 @@ namespace crystal::killstreak {
         std::array<std::string_view, 12> streaks;
     };
 
-    inline constexpr string_table::Keyed names{"mp/killstreakTable.csv", 1};
+    inline constexpr string_table::Keyed names{
+        .table = "mp/killstreakTable.csv",
+        .key = 1,
+    };
     inline constexpr auto name_column = 2;
 
     inline constexpr auto packages = std::to_array<Package>({

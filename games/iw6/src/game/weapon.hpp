@@ -45,15 +45,60 @@ namespace crystal::weapon {
         | std::views::take(std::extent_v<decltype(game::PlayerState::weap_state)>);
 
     inline constexpr auto categories = std::to_array<Category>({
-        {"weapon_assault", "LUA_MENU_WEAPTYPE_AR", true, true},
-        {"weapon_smg", "LUA_MENU_WEAPTYPE_SMG", true, true},
-        {"weapon_lmg", "LUA_MENU_WEAPTYPE_LMG", true, true},
-        {"weapon_dmr", "LUA_MENU_WEAPTYPE_DMR", true, true},
-        {"weapon_sniper", "LUA_MENU_WEAPTYPE_SNIPER", true, true},
-        {"weapon_shotgun", "LUA_MENU_WEAPTYPE_SHOTGUN", true, true},
-        {"weapon_riot", "LUA_MENU_WEAPTYPE_RIOT", true, false},
-        {"weapon_pistol", "LUA_MENU_WEAPTYPE_HANDGUNS", false, false},
-        {"weapon_projectile", "LUA_MENU_WEAPTYPE_LAUNCHERS", false, false},
+        {
+            .kind = "weapon_assault",
+            .caption = "LUA_MENU_WEAPTYPE_AR",
+            .primary = true,
+            .camos = true,
+        },
+        {
+            .kind = "weapon_smg",
+            .caption = "LUA_MENU_WEAPTYPE_SMG",
+            .primary = true,
+            .camos = true,
+        },
+        {
+            .kind = "weapon_lmg",
+            .caption = "LUA_MENU_WEAPTYPE_LMG",
+            .primary = true,
+            .camos = true,
+        },
+        {
+            .kind = "weapon_dmr",
+            .caption = "LUA_MENU_WEAPTYPE_DMR",
+            .primary = true,
+            .camos = true,
+        },
+        {
+            .kind = "weapon_sniper",
+            .caption = "LUA_MENU_WEAPTYPE_SNIPER",
+            .primary = true,
+            .camos = true,
+        },
+        {
+            .kind = "weapon_shotgun",
+            .caption = "LUA_MENU_WEAPTYPE_SHOTGUN",
+            .primary = true,
+            .camos = true,
+        },
+        {
+            .kind = "weapon_riot",
+            .caption = "LUA_MENU_WEAPTYPE_RIOT",
+            .primary = true,
+            .camos = false,
+        },
+        {
+            .kind = "weapon_pistol",
+            .caption = "LUA_MENU_WEAPTYPE_HANDGUNS",
+            .primary = false,
+            .camos = false,
+        },
+        {
+            .kind = "weapon_projectile",
+            .caption = "LUA_MENU_WEAPTYPE_LAUNCHERS",
+            .primary = false,
+            .camos = false,
+        },
     });
 
     inline constexpr auto camo_bits = bit_field(^^game::WeaponFields::weapon_variation);
@@ -83,17 +128,27 @@ namespace crystal::weapon {
         return *game::bg_weapon_complete_defs.get()[weapon.fields.weapon_idx];
     }
 
-    [[nodiscard]] inline std::string name(const game::Weapon weapon) {
-        std::array<char, 1024uz> buffer{};
-
+    [[nodiscard]] inline std::string_view name_into(const game::Weapon weapon, const std::span<char> buffer) {
         return game::bg_get_weapon_name_complete(weapon, false, buffer.data(), buffer.size());
     }
 
-    [[nodiscard]] inline std::string variant(game::Weapon weapon) {
+    [[nodiscard]] inline std::string name(const game::Weapon weapon) {
+        std::array<char, 1024uz> buffer{};
+
+        return std::string{name_into(weapon, buffer)};
+    }
+
+    [[nodiscard]] inline std::string_view variant_into(game::Weapon weapon, const std::span<char> buffer) {
         weapon.fields.weapon_variation = 0u;
         weapon.fields.scope_variation = 0u;
 
-        return name(weapon);
+        return name_into(weapon, buffer);
+    }
+
+    [[nodiscard]] inline std::string variant(const game::Weapon weapon) {
+        std::array<char, 1024uz> buffer{};
+
+        return std::string{variant_into(weapon, buffer)};
     }
 
     [[nodiscard]] inline std::string caption(const game::Weapon weapon) {

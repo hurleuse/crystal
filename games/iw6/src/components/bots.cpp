@@ -44,10 +44,15 @@ namespace crystal {
 
             struct Menu {
                 static std::vector<gui::menu::Row> bots() {
-                    return {
-                        {"Spawn Bot", gui::menu::choice(gui::menu::bound(side), gui::menu::Action{spawn})},
-                        setting_row<^^Settings::Bots::frozen>(),
-                    };
+                    std::vector<gui::menu::Row> rows{};
+                    rows.reserve(2uz);
+                    rows.emplace_back(
+                        "Spawn Bot",
+                        gui::menu::choice(gui::menu::bound(side), gui::menu::Action{.run = spawn})
+                    );
+                    rows.push_back(setting_row<^^Settings::Bots::frozen>());
+
+                    return rows;
                 }
             };
         };

@@ -7,9 +7,11 @@ namespace crystal::loader {
         template<typename F>
             requires std::is_function_v<F>
         void replace(const std::string_view name, F* const replacement) {
-            if (not replacements_.emplace(name, std::bit_cast<std::uintptr_t>(replacement)).second) {
+            if (std::ranges::contains(replacements_, name, &Entry::first)) {
                 panic("the import {} is replaced more than once", name);
             }
+
+            replacements_.emplace_back(name, std::bit_cast<std::uintptr_t>(replacement));
         }
 
         // Every static function of Replacements stands in for the import it is named after, which makes a struct
@@ -22,7 +24,7 @@ namespace crystal::loader {
         }
 
         [[nodiscard]] std::optional<std::uintptr_t> replacement(const std::string_view name) const {
-            return lookup(replacements_, name);
+            return (replacements_ | find(name, &Entry::first)).transform(&Entry::second);
         }
 
         [[nodiscard]] auto names() const {
@@ -30,7 +32,9 @@ namespace crystal::loader {
         }
 
     private:
-        std::map<std::string_view, std::uintptr_t> replacements_;
+        using Entry = std::pair<std::string_view, std::uintptr_t>;
+
+        std::vector<Entry> replacements_;
     };
 
     // Runs a game's executable inside this process and ends the process with the game's exit code. The executable

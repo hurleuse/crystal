@@ -38,21 +38,29 @@ namespace crystal {
     };
 
     template<const auto& Search>
-    inline constexpr auto finder = [](const auto... arguments) {
-        return RangeClosure{[=]<std::ranges::input_range R>(R&& range) -> std::optional<Found<R>> {
-            const auto found = Search(range, arguments...);
+    inline constexpr auto finder = []<typename... Args>(Args&&... arguments) {
+        return RangeClosure{
+            [...arguments = std::forward<Args>(arguments)]<std::ranges::input_range R>(
+                R&& range
+            ) -> std::optional<Found<R>> {
+                const auto found = Search(range, arguments...);
 
-            return found != std::ranges::end(range) ? std::optional<Found<R>>{*found} : std::nullopt;
-        }};
+                return found != std::ranges::end(range) ? std::optional<Found<R>>{*found} : std::nullopt;
+            }
+        };
     };
 
-    inline constexpr auto index_of = [](const auto... arguments) {
-        return RangeClosure{[=]<std::ranges::forward_range R>(R&& range) -> std::optional<std::size_t> {
-            const auto found = std::ranges::find(range, arguments...);
-            const auto index = static_cast<std::size_t>(std::ranges::distance(std::ranges::begin(range), found));
+    inline constexpr auto index_of = []<typename... Args>(Args&&... arguments) {
+        return RangeClosure{
+            [...arguments = std::forward<Args>(arguments)]<std::ranges::forward_range R>(
+                R&& range
+            ) -> std::optional<std::size_t> {
+                const auto found = std::ranges::find(range, arguments...);
+                const auto index = static_cast<std::size_t>(std::ranges::distance(std::ranges::begin(range), found));
 
-            return found != std::ranges::end(range) ? std::optional{index} : std::nullopt;
-        }};
+                return found != std::ranges::end(range) ? std::optional{index} : std::nullopt;
+            }
+        };
     };
 
     inline constexpr auto find = finder<std::ranges::find>;
@@ -63,11 +71,11 @@ namespace crystal {
     });
 
     template<typename T, typename Projection = std::identity>
-    [[nodiscard]] constexpr std::ranges::view auto until_zero(T* const first, const Projection projection = {}) {
+    [[nodiscard]] constexpr std::ranges::view auto until_zero(T* const first, Projection projection = {}) {
         using Key = std::remove_cvref_t<std::invoke_result_t<const Projection&, T&>>;
 
         return std::views::iota(first)
-            | std::views::take_while([projection](T* const item) {
+            | std::views::take_while([projection = std::move(projection)](T* const item) {
                 return std::invoke(projection, *item) != Key{};
             })
             | std::views::transform([](T* const item) -> T& {

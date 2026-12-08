@@ -18,7 +18,7 @@ namespace crystal::gui {
         }
 
         [[nodiscard]] bool has_effects() {
-            return current.backend != nullptr and current.backend->capabilities().effects;
+            return current.backend->capabilities().effects;
         }
 
         void capture(const ImDrawList*, const ImDrawCmd*) {
@@ -32,12 +32,12 @@ namespace crystal::gui {
             current.backend->apply(effect);
         }
 
-        void draw(ImDrawList* const list, effects::Effect effect, const effects::Box& box, const ImVec2 margin) {
+        void draw(ImDrawList& list, effects::Effect& effect, const effects::Box& box, const ImVec2 margin) {
             const auto span = box.half_size + margin;
 
-            list->AddCallback(apply, &effect, sizeof(effect));
-            list->AddRectFilled(box.center - span, box.center + span, IM_COL32_WHITE);
-            list->AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState, nullptr);
+            list.AddCallback(apply, &effect, sizeof(effect));
+            list.AddRectFilled(box.center - span, box.center + span, IM_COL32_WHITE);
+            list.AddCallback(ImGui::GetPlatformIO().DrawCallback_ResetRenderState, nullptr);
         }
 
         [[nodiscard]] float advance(const std::string_view part, const Font font, const float pixels) {
@@ -48,7 +48,13 @@ namespace crystal::gui {
     }
 
     Canvas Canvas::screen() {
-        return {ImGui::GetBackgroundDrawList(), {}, {}, ImGui::GetIO().DisplaySize.y / theme::reference_height, 1.0f};
+        return {
+            .list = ImGui::GetBackgroundDrawList(),
+            .origin = {},
+            .drift = {},
+            .scale = ImGui::GetIO().DisplaySize.y / theme::reference_height,
+            .alpha = 1.0f,
+        };
     }
 
     ImU32 Canvas::packed(const ImVec4& color) const {
@@ -84,14 +90,14 @@ namespace crystal::gui {
         const auto& [offset, blur, opacity] = cast;
         const auto box = boxed(*this, shape, offset);
 
-        const effects::Shadow effect{
+        effects::Effect effect{effects::Shadow{
             .color = theme::grey(0.0f, opacity * alpha),
             .box = box,
             .sigma = blur * scale,
             .cut = boxed(*this, cut, offset),
-        };
+        }};
 
-        draw(list, effect, box, ImVec2{blur, blur} * (shadow_reach * scale));
+        draw(*list, effect, box, ImVec2{blur, blur} * (shadow_reach * scale));
     }
 
     void Canvas::glass(const Rounded& shape, const Finish& finish, const Rounded& cut) const {
@@ -103,7 +109,7 @@ namespace crystal::gui {
 
         const auto box = boxed(*this, shape);
 
-        const effects::Glass effect{
+        effects::Effect effect{effects::Glass{
             .tint = tint,
             .box = box,
             .bevel = 12.0f * scale,
@@ -112,9 +118,9 @@ namespace crystal::gui {
             .viewport = ImGui::GetIO().DisplaySize,
             .cut = boxed(*this, cut),
             .sheen = sheen,
-        };
+        }};
 
-        draw(list, effect, box, {1.0f, 1.0f});
+        draw(*list, effect, box, {1.0f, 1.0f});
     }
 
     void Canvas::stroke(const std::span<const ImVec2> points, const ImVec4& color, const float width) const {
@@ -126,11 +132,14 @@ namespace crystal::gui {
     }
 
     ImVec2 Canvas::extent(const std::string_view line, const Font font, const float size) const {
-        const auto widths = current.markup(line) | std::views::transform([&](const Run& run) {
-            return advance(run.text, font, size * scale);
+        float width{};
+        const auto pixels = size * scale;
+
+        current.markup(line, [&](const Run& run) {
+            width += advance(run.text, font, pixels);
         });
 
-        return {std::ranges::fold_left(widths, 0.0f, std::plus{}) / scale, size};
+        return {width / scale, size};
     }
 
     void Canvas::text(
@@ -141,14 +150,18 @@ namespace crystal::gui {
     ) const {
         const auto& [font, size, color] = label;
         const auto pixels = size * scale;
-        const auto rest = origin + (anchor - extent(line, font, size) * alignment) * scale;
+        const auto offset = alignment.x != 0.0f or alignment.y != 0.0f
+            ? extent(line, font, size) * alignment
+            : ImVec2{};
+        const auto rest = origin + (anchor - offset) * scale;
         const ScopedValue _{list->Flags, list->Flags | ImDrawFlags_TextNoPixelSnap};
         auto pen = ImVec2{std::round(rest.x), std::round(rest.y)} + drift;
         auto* const face = theme::face(font);
 
-        for (const auto& [own, part] : current.markup(line)) {
+        current.markup(line, [&](const Run& run) {
+            const auto& [own, part] = run;
             list->AddText(face, pixels, pen, packed(own.value_or(color)), part.data(), part.data() + part.size());
             pen.x += advance(part, font, pixels);
-        }
+        });
     }
 }

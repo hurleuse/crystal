@@ -10,8 +10,9 @@ namespace crystal {
                     const char* const name,
                     auto
                 ) {
-                    const auto provider = assets::providers.find(type);
-                    const auto header = provider != assets::providers.end() ? provider->second(name) : std::nullopt;
+                    const auto index = static_cast<std::size_t>(type);
+                    const auto provider = index < assets::providers.size() ? assets::providers[type] : nullptr;
+                    const auto header = provider != nullptr ? provider(name) : std::nullopt;
 
                     return header ? *header : next();
                 }

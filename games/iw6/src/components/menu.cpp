@@ -4,7 +4,10 @@
 namespace crystal {
     namespace {
         [[nodiscard]] gui::menu::Page root() {
-            gui::menu::Page page{"Main Menu", {}};
+            gui::menu::Page page{
+                .title = "Main Menu",
+                .rows = {},
+            };
 
             for (const auto& [section, rows] : menu::sections.entries()) {
                 page.rows.push_back(gui::menu::submenu(titled(reflect::enum_name(section).value()), rows));
@@ -38,7 +41,12 @@ namespace crystal {
                 const auto& [style, controls] = current;
                 static std::shared_ptr<const Settings> previous;
 
-                const auto changed = std::exchange(previous, current.root) != current.root;
+                const auto changed = previous != current.root;
+
+                if (changed) {
+                    previous = current.root;
+                }
+
                 shown.frame(controls, style, changed);
             }
         };

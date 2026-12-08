@@ -6,30 +6,64 @@ namespace crystal {
         };
 
         template<log::Level Severity>
-        void append(const std::string_view text) {
+        void append(std::string_view text) {
             thread_local std::string pending{};
+
+            if (pending.empty()) {
+                for (auto end = text.find('\n'); end != std::string_view::npos; end = text.find('\n')) {
+                    log::write(Severity, text.substr(0uz, end));
+                    text.remove_prefix(end + 1uz);
+                }
+
+                if (not text.empty()) {
+                    pending.assign(text);
+                }
+
+                return;
+            }
+
             pending += text;
 
-            for (auto end = pending.find('\n'); end != std::string::npos; end = pending.find('\n')) {
-                log::write(Severity, std::string_view{pending}.substr(0uz, end));
-                pending.erase(0uz, end + 1uz);
+            std::size_t start{};
+
+            for (auto end = pending.find('\n'); end != std::string::npos; end = pending.find('\n', start)) {
+                log::write(Severity, std::string_view{pending}.substr(start, end - start));
+                start = end + 1uz;
+            }
+
+            if (start != 0uz) {
+                pending.erase(0uz, start);
             }
         }
 
         template<log::Level Severity>
         [[gnu::format(printf, 1, 2)]] std::int32_t print(const char* const format, ...) {
             va_list arguments;
-            va_list measured;
+            va_list overflow;
             va_start(arguments, format);
-            va_copy(measured, arguments);
+            va_copy(overflow, arguments);
 
-            const auto length = std::vsnprintf(nullptr, 0uz, format, measured);
-            std::string text(static_cast<std::size_t>(length), '\0');
-            std::vsnprintf(text.data(), text.size() + 1uz, format, arguments);
-
-            va_end(measured);
+            std::array<char, 1024uz> buffer{};
+            const auto length = std::vsnprintf(buffer.data(), buffer.size(), format, arguments);
             va_end(arguments);
-            append<Severity>(text);
+
+            if (length >= 0 and static_cast<std::size_t>(length) < buffer.size()) {
+                va_end(overflow);
+                append<Severity>({buffer.data(), static_cast<std::size_t>(length)});
+
+                return length;
+            }
+
+            if (length > 0) {
+                std::string text(static_cast<std::size_t>(length), '\0');
+                std::vsnprintf(text.data(), text.size() + 1uz, format, overflow);
+                va_end(overflow);
+                append<Severity>(text);
+
+                return length;
+            }
+
+            va_end(overflow);
 
             return length;
         }

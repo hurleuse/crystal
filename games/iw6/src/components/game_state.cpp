@@ -27,7 +27,10 @@ namespace crystal {
 
             for (const auto& [index, piece] : glass_pieces() | std::views::enumerate) {
                 if (piece.damage_taken != 0u) {
-                    panes.emplace_back(static_cast<std::uint16_t>(index), piece.damage_taken);
+                    panes.push_back({
+                        .piece = static_cast<std::uint16_t>(index),
+                        .damage = piece.damage_taken,
+                    });
                 }
             }
 
@@ -348,12 +351,10 @@ namespace crystal {
     }
 
     std::vector<gui::menu::Row> game_state::rows() {
-        std::vector<gui::menu::Row> rows{
-            {"Save", gui::menu::Action{player::ordered(player::local(), save)}},
-            {"Load", gui::menu::Action{player::ordered(player::local(), load)}},
-        };
-
-        rows.append_range(setting_rows<Settings::GameStateOptions>());
+        std::vector<gui::menu::Row> rows{};
+        rows.emplace_back("Save", gui::menu::Action{.run = player::ordered(player::local(), save)});
+        rows.emplace_back("Load", gui::menu::Action{.run = player::ordered(player::local(), load)});
+        rows.append_range(setting_rows<Settings::GameStateOptions>() | std::views::as_rvalue);
 
         return rows;
     }

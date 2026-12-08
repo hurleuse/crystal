@@ -17,11 +17,23 @@ namespace crystal::gui {
         [[nodiscard]] Rounded grown(const float amount) const {
             const ImVec2 margin{amount, amount};
 
-            return {{area.position - margin, area.size + margin * 2.0f}, radius + amount};
+            return {
+                .area = {
+                    .position = area.position - margin,
+                    .size = area.size + margin * 2.0f,
+                },
+                .radius = radius + amount,
+            };
         }
     };
 
-    inline constexpr Rounded nowhere{{{-1.0e6f, -1.0e6f}, {}}, 0.0f};
+    inline constexpr Rounded nowhere{
+        .area = {
+            .position = {-1.0e6f, -1.0e6f},
+            .size = {},
+        },
+        .radius = 0.0f,
+    };
 
     struct Finish {
         ImVec4 tint;
@@ -50,19 +62,43 @@ namespace crystal::gui {
         [[nodiscard]] static Canvas screen();
 
         [[nodiscard]] Canvas moved(const ImVec2 offset) const {
-            return {list, origin + offset * scale, drift, scale, alpha};
+            return {
+                .list = list,
+                .origin = origin + offset * scale,
+                .drift = drift,
+                .scale = scale,
+                .alpha = alpha,
+            };
         }
 
         [[nodiscard]] Canvas drifted(const ImVec2 offset) const {
-            return {list, origin, drift + offset * scale, scale, alpha};
+            return {
+                .list = list,
+                .origin = origin,
+                .drift = drift + offset * scale,
+                .scale = scale,
+                .alpha = alpha,
+            };
         }
 
         [[nodiscard]] Canvas scaled(const float factor) const {
-            return {list, origin, drift, scale * factor, alpha};
+            return {
+                .list = list,
+                .origin = origin,
+                .drift = drift,
+                .scale = scale * factor,
+                .alpha = alpha,
+            };
         }
 
         [[nodiscard]] Canvas faded(const float factor) const {
-            return {list, origin, drift, scale, alpha * factor};
+            return {
+                .list = list,
+                .origin = origin,
+                .drift = drift,
+                .scale = scale,
+                .alpha = alpha * factor,
+            };
         }
 
         [[nodiscard]] ImVec2 point(const ImVec2 position) const {

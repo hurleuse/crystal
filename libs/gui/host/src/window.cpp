@@ -32,7 +32,12 @@ namespace crystal::gui::host {
         description.hCursor = ::LoadCursorA(nullptr, IDC_ARROW);
         description.lpszClassName = class_name;
 
-        RECT area{0, 0, width, height};
+        RECT area{
+            .left = 0,
+            .top = 0,
+            .right = width,
+            .bottom = height,
+        };
 
         ::RegisterClassExW(&description);
         ::AdjustWindowRect(&area, WS_OVERLAPPEDWINDOW, FALSE);

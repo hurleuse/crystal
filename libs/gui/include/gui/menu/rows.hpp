@@ -29,7 +29,11 @@ namespace crystal::gui::menu {
         const auto top = std::ceil(reach / step) * step;
         const auto bottom = std::min(original, current) < 0.0 ? -top : 0.0;
 
-        return {static_cast<float>(bottom), static_cast<float>(top), static_cast<float>(step)};
+        return {
+            .min = static_cast<float>(bottom),
+            .max = static_cast<float>(top),
+            .step = static_cast<float>(step),
+        };
     }
 
     inline constexpr std::string_view none_label{"None"};
@@ -40,7 +44,7 @@ namespace crystal::gui::menu {
 
     struct Readout {
         std::function<std::string()> shown;
-        Action action = {[] {}};
+        Action action = {.run = [] {}};
     };
 
     struct Toggle {
@@ -99,7 +103,12 @@ namespace crystal::gui::menu {
     template<std::predicate Check>
     [[nodiscard]] Source available(Check check, std::string missing, Source source) {
         return [check = std::move(check), missing = std::move(missing), source = std::move(source)] {
-            return check() ? source() : Page{missing, {}};
+            return check()
+                ? source()
+                : Page{
+                    .title = missing,
+                    .rows = {},
+                };
         };
     }
 
@@ -107,22 +116,53 @@ namespace crystal::gui::menu {
 
     template<typename Find, typename Build>
     [[nodiscard]] Row submenu(std::string title, Find find, Build build, std::string missing) {
-        return {
-            title,
-            Submenu{[title, find = std::move(find), build = std::move(build), missing = std::move(missing)] -> Page {
-                const auto found = find();
+        if constexpr (std::invocable<const Build&>) {
+            return {
+                title,
+                Submenu{
+                    .open = [
+                        title = std::move(title),
+                        find = std::move(find),
+                        build = std::move(build),
+                        missing = std::move(missing)
+                    ] -> Page {
+                        if (not find()) {
+                            return {
+                                .title = missing,
+                                .rows = {},
+                            };
+                        }
 
-                if (not found) {
-                    return {missing, {}};
-                }
+                        return {
+                            .title = title,
+                            .rows = build(),
+                        };
+                    }
+                },
+            };
+        } else {
+            return {
+                std::move(title),
+                Submenu{
+                    .open = [
+                        find = std::move(find),
+                        build = std::move(build),
+                        missing = std::move(missing)
+                    ] -> Page {
+                        const auto found = find();
 
-                if constexpr (std::invocable<const Build&>) {
-                    return {title, build()};
-                } else {
-                    return build(*found);
-                }
-            }},
-        };
+                        if (not found) {
+                            return {
+                                .title = missing,
+                                .rows = {},
+                            };
+                        }
+
+                        return build(*found);
+                    }
+                },
+            };
+        }
     }
 
     template<typename T>
@@ -133,19 +173,27 @@ namespace crystal::gui::menu {
 
     template<typename T, std::ranges::forward_range Options>
         requires std::same_as<std::ranges::range_value_t<Options>, Option<T>>
-    [[nodiscard]] Choice choice(const Bound<T> value, Options&& options, Action action = {}) {
-        const auto items = options | std::views::transform(&Option<T>::value) | std::ranges::to<std::vector>();
+    [[nodiscard]] Choice choice(Bound<T> value, Options&& options, Action action = {}) {
+        auto items = options
+            | std::views::transform([](auto&& option) -> decltype(auto) {
+                return std::forward_like<Options>(option.value);
+            })
+            | std::ranges::to<std::vector<T>>();
 
         return {
             .index = {
-                .get = [value, items] {
-                    return (items | index_of(value.get())).value();
+                .get = [get = std::move(value.get), items] {
+                    return (items | index_of(get())).value();
                 },
-                .set = [value, items](const std::size_t index) {
-                    value.set(items[index]);
+                .set = [set = std::move(value.set), items = std::move(items)](const std::size_t index) {
+                    set(items[index]);
                 },
             },
-            .options = options | std::views::transform(&Option<T>::label) | std::ranges::to<std::vector>(),
+            .options = options
+                | std::views::transform([](auto&& option) -> decltype(auto) {
+                    return std::forward_like<Options>(option.label);
+                })
+                | std::ranges::to<std::vector<std::string>>(),
             .action = std::move(action),
         };
     }
@@ -156,31 +204,39 @@ namespace crystal::gui::menu {
     // The enumerators of an enumeration by name, with None first for an optional one.
     template<typename T>
         requires reflect::Enumeration<Unwrapped<T>>
-    [[nodiscard]] Choice choice(const Bound<T> value, Action action = {}) {
+    [[nodiscard]] Choice choice(Bound<T> value, Action action = {}) {
         std::vector<Option<T>> options{};
 
         if constexpr (not reflect::Enumeration<T>) {
-            options.emplace_back(std::nullopt, std::string{none_label});
+            options.push_back({
+                .value = std::nullopt,
+                .label = std::string{none_label},
+            });
         }
 
         for (const auto& [enumerator, name] : reflect::named_enumerators<Unwrapped<T>>) {
-            options.emplace_back(enumerator, titled(name));
+            options.push_back({
+                .value = enumerator,
+                .label = titled(name),
+            });
         }
 
-        return choice(value, options, std::move(action));
+        return choice(std::move(value), std::move(options), std::move(action));
     }
 
     [[nodiscard]] Row marked(std::string label, std::function<bool()> chosen, std::function<void()> pick);
 
     template<typename T>
     [[nodiscard]] Row marked(std::string label, const Bound<T>& current, T value) {
+        auto chosen = [get = current.get, value] {
+            return get() == value;
+        };
+
         return marked(
             std::move(label),
-            [current, value] {
-                return current.get() == value;
-            },
-            [current, value] {
-                current.set(value);
+            std::move(chosen),
+            [set = current.set, value = std::move(value)] {
+                set(value);
             }
         );
     }
@@ -189,15 +245,19 @@ namespace crystal::gui::menu {
         requires std::same_as<std::ranges::range_value_t<Options>, Option<T>>
     [[nodiscard]] std::vector<Row> marked(const Bound<T>& current, Options&& options) {
         return options
-            | std::views::transform([&current](const Option<T>& option) {
-                return marked(option.label, current, option.value);
+            | std::views::transform([&current](auto&& option) {
+                return marked(
+                    std::forward_like<Options>(std::forward<decltype(option)>(option).label),
+                    current,
+                    std::forward_like<Options>(std::forward<decltype(option)>(option).value)
+                );
             })
             | std::ranges::to<std::vector>();
     }
 
     // A row for each name, with the names that start with the same words gathered into submenus.
     [[nodiscard]] std::vector<Row> prefix_tree(
-        const std::vector<std::string>& names,
+        std::span<const std::string> names,
         const std::function<void(const std::string&)>& pick,
         std::size_t words = 1uz
     );

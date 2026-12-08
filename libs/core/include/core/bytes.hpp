@@ -63,6 +63,12 @@ namespace crystal {
 
     template<std::unsigned_integral T>
     [[nodiscard]] constexpr bool has_bit(const T bits, const std::size_t place) {
-        return bits_at(bits, {place, 1uz}) != T{};
+        return bits_at(
+            bits,
+            {
+                .shift = place,
+                .width = 1uz,
+            }
+        ) != T{};
     }
 }

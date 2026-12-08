@@ -13,8 +13,16 @@ namespace crystal {
         };
 
         struct SafeArea {
-            [[=gui::menu::Range{0.5f, 1.0f, 0.01f}]] float horizontal = 1.0f;
-            [[=gui::menu::Range{0.5f, 1.0f, 0.01f}]] float vertical = 1.0f;
+            [[=gui::menu::Range{
+                .min = 0.5f,
+                .max = 1.0f,
+                .step = 0.01f,
+            }]] float horizontal = 1.0f;
+            [[=gui::menu::Range{
+                .min = 0.5f,
+                .max = 1.0f,
+                .step = 0.01f,
+            }]] float vertical = 1.0f;
         };
 
         struct Bots {
@@ -46,16 +54,54 @@ namespace crystal {
 
         struct Game {
             struct Dvars {
-                [[=gui::menu::Range{0.1f, 2.0f, 0.1f}]] float timescale = 1.0f;
-                [[=gui::menu::Range{50.0f, 2000.0f, 50.0f}]] int gravity = 800;
-                [[=gui::menu::Range{0.0f, 1210.0f, 10.0f}]] int speed = 190;
-                [[=gui::menu::Range{0.0f, 1000.0f, 10.0f}]] int jump_height = 39;
-                [[=gui::menu::Range{0.0f, 30000.0f, 500.0f}]] int knockback = 1000;
-                [[=gui::menu::Range{0.0f, 15000.0f, 500.0f}]] int pad_packets = 0;
-                [[=gui::menu::Caption{"Ladder Push Velocity"}, =gui::menu::Range{28.0f, 228.0f, 10.0f}]]
-                int ladder_push = 128;
-                [[=gui::menu::Range{0.0f, 200.0f, 0.1f}]] float back_speed_scale = 0.7f;
-                [[=gui::menu::Range{0.0f, 9999.0f, 8.0f}]] int lunge_range = 192;
+                [[=gui::menu::Range{
+                    .min = 0.1f,
+                    .max = 2.0f,
+                    .step = 0.1f,
+                }]] float timescale = 1.0f;
+                [[=gui::menu::Range{
+                    .min = 50.0f,
+                    .max = 2000.0f,
+                    .step = 50.0f,
+                }]] int gravity = 800;
+                [[=gui::menu::Range{
+                    .min = 0.0f,
+                    .max = 1210.0f,
+                    .step = 10.0f,
+                }]] int speed = 190;
+                [[=gui::menu::Range{
+                    .min = 0.0f,
+                    .max = 1000.0f,
+                    .step = 10.0f,
+                }]] int jump_height = 39;
+                [[=gui::menu::Range{
+                    .min = 0.0f,
+                    .max = 30000.0f,
+                    .step = 500.0f,
+                }]] int knockback = 1000;
+                [[=gui::menu::Range{
+                    .min = 0.0f,
+                    .max = 15000.0f,
+                    .step = 500.0f,
+                }]] int pad_packets = 0;
+                [[
+                    =gui::menu::Caption{"Ladder Push Velocity"},
+                    =gui::menu::Range{
+                        .min = 28.0f,
+                        .max = 228.0f,
+                        .step = 10.0f,
+                    }
+                ]] int ladder_push = 128;
+                [[=gui::menu::Range{
+                    .min = 0.0f,
+                    .max = 200.0f,
+                    .step = 0.1f,
+                }]] float back_speed_scale = 0.7f;
+                [[=gui::menu::Range{
+                    .min = 0.0f,
+                    .max = 9999.0f,
+                    .step = 8.0f,
+                }]] int lunge_range = 192;
             };
 
             struct SolidClips {
@@ -83,15 +129,31 @@ namespace crystal {
             };
 
             struct TimerReset {
-                [[=gui::menu::Range{1.0f, 60.0f, 1.0f}]] int reset_at = 5;
-                [[=gui::menu::Range{30.0f, 600.0f, 5.0f}]] int reset_to = 150;
+                [[=gui::menu::Range{
+                    .min = 1.0f,
+                    .max = 60.0f,
+                    .step = 1.0f,
+                }]] int reset_at = 5;
+                [[=gui::menu::Range{
+                    .min = 30.0f,
+                    .max = 600.0f,
+                    .step = 5.0f,
+                }]] int reset_to = 150;
             };
 
             [[=gui::menu::Caption{"Dvar List"}]] Dvars dvars;
             Patches patches;
             TimerReset timer_reset;
-            [[=gui::menu::Range{0.0f, 120.0f, 1.0f}]] int grace_period;
-            [[=gui::menu::Range{0.0f, 9999.0f, 100.0f}]] int match_bonus;
+            [[=gui::menu::Range{
+                .min = 0.0f,
+                .max = 120.0f,
+                .step = 1.0f,
+            }]] int grace_period;
+            [[=gui::menu::Range{
+                .min = 0.0f,
+                .max = 9999.0f,
+                .step = 100.0f,
+            }]] int match_bonus;
             [[=gui::menu::hidden]]
             std::optional<std::array<std::int32_t, reflect::enumerators<Team>.size()>> saved_rounds;
         };
@@ -280,8 +342,19 @@ namespace crystal {
             [[=gui::menu::Caption{"Aimbot"}]] bool enabled;
             bool mid_air_only;
             Mode mode;
-            [[=gui::menu::Caption{"FOV"}, =gui::menu::Range{5.0f, 180.0f, 5.0f}]] int fov = 20;
-            [[=gui::menu::Range{50.0f, 3000.0f, 50.0f}]] int distance = 300;
+            [[
+                =gui::menu::Caption{"FOV"},
+                =gui::menu::Range{
+                    .min = 5.0f,
+                    .max = 180.0f,
+                    .step = 5.0f,
+                }
+            ]] int fov = 20;
+            [[=gui::menu::Range{
+                .min = 50.0f,
+                .max = 3000.0f,
+                .step = 50.0f,
+            }]] int distance = 300;
             game::HitLocation hit_location = game::HitLocation::head;
             [[=gui::menu::hidden]] std::optional<std::string> weapon;
         };

@@ -30,15 +30,18 @@ namespace crystal::gui::input {
     }
 
     [[nodiscard]] std::optional<Key> key_named(std::string_view name);
+    [[nodiscard]] std::string_view describe(const Binding& binding, std::span<char> buffer);
     [[nodiscard]] std::string described(const Binding& binding);
 
     // What the frame being painted sees.
+    [[nodiscard]] bool pressed(Key key, bool repeat = false);
     [[nodiscard]] bool pressed(const Binding& binding, bool repeat = false);
     [[nodiscard]] bool pressed_on_gamepad(const Binding& binding);
-    [[nodiscard]] std::vector<Key> newly_pressed();
-    [[nodiscard]] std::string typed();
+    [[nodiscard]] std::inplace_vector<Key, 16> newly_pressed();
+    [[nodiscard]] std::inplace_vector<char, 32> typed();
 
     // Claims a binding for the overlay, so its keys are kept from the game, and tells whether it was pressed.
+    [[nodiscard]] bool take(Key key, bool repeat = false);
     [[nodiscard]] bool take(const Binding& binding, bool repeat = false);
 
     // Claims every key, the mouse and the text that is typed, and shows a cursor.

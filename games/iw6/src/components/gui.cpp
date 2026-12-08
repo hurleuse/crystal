@@ -24,16 +24,17 @@ namespace crystal {
             gui::theme::muted,
         });
 
-        [[nodiscard]] std::vector<gui::Run> colored_runs(const std::string_view line) {
-            return markup::runs(line)
-                | std::views::transform([](const markup::Run& run) {
-                    const auto color = run.color.transform([](const std::size_t code) {
-                        return code_colors[code];
-                    });
+        void colored_runs(const std::string_view line, const std::function_ref<void(gui::Run)> emit) {
+            markup::for_each_run(line, [emit](const markup::Run run) {
+                const auto color = run.color.transform([](const std::size_t code) {
+                    return code_colors[code];
+                });
 
-                    return gui::Run{color, run.text};
-                })
-                | std::ranges::to<std::vector>();
+                emit({
+                    .color = color,
+                    .text = run.text,
+                });
+            });
         }
 
         struct KeyRun {
@@ -46,60 +47,243 @@ namespace crystal {
             using enum game::KeyNum;
 
             return std::to_array<KeyRun>({
-                {button_a, ImGuiKey_GamepadFaceDown},
-                {button_b, ImGuiKey_GamepadFaceRight},
-                {button_x, ImGuiKey_GamepadFaceLeft},
-                {button_y, ImGuiKey_GamepadFaceUp},
-                {button_lshldr, ImGuiKey_GamepadL1, 2},
-                {tab, ImGuiKey_Tab},
-                {enter, ImGuiKey_Enter},
-                {button_start, ImGuiKey_GamepadStart, 2},
-                {button_lstick, ImGuiKey_GamepadL3, 2},
-                {button_ltrig, ImGuiKey_GamepadL2, 2},
-                {dpad_up, ImGuiKey_GamepadDpadUp, 2},
-                {dpad_left, ImGuiKey_GamepadDpadLeft, 2},
-                {escape, ImGuiKey_Escape},
-                {apad_up, ImGuiKey_GamepadLStickUp, 2},
-                {apad_left, ImGuiKey_GamepadLStickLeft, 2},
-                {space, ImGuiKey_Space},
-                {game::KeyNum{'\''}, ImGuiKey_Apostrophe},
-                {game::KeyNum{','}, ImGuiKey_Comma, 4},
-                {game::KeyNum{'0'}, ImGuiKey_0, 10},
-                {game::KeyNum{';'}, ImGuiKey_Semicolon},
-                {game::KeyNum{'='}, ImGuiKey_Equal},
-                {game::KeyNum{'['}, ImGuiKey_LeftBracket, 3},
-                {game::KeyNum{'`'}, ImGuiKey_GraveAccent},
-                {game::KeyNum{'a'}, ImGuiKey_A, 26},
-                {game::KeyNum{'~'}, ImGuiKey_GraveAccent},
-                {backspace, ImGuiKey_Backspace},
-                {command, ImGuiKey_LeftSuper},
-                {capslock, ImGuiKey_CapsLock},
-                {pause, ImGuiKey_Pause},
-                {up_arrow, ImGuiKey_UpArrow, 2},
-                {left_arrow, ImGuiKey_LeftArrow, 2},
-                {alt, ImGuiKey_LeftAlt},
-                {ctrl, ImGuiKey_LeftCtrl},
-                {shift, ImGuiKey_LeftShift},
-                {ins, ImGuiKey_Insert, 2},
-                {pgdn, ImGuiKey_PageDown},
-                {pgup, ImGuiKey_PageUp},
-                {home, ImGuiKey_Home, 2},
-                {f1, ImGuiKey_F1, 12},
-                {kp_home, ImGuiKey_Keypad7, 3},
-                {kp_left_arrow, ImGuiKey_Keypad4, 3},
-                {kp_end, ImGuiKey_Keypad1, 3},
-                {kp_enter, ImGuiKey_KeypadEnter},
-                {kp_ins, ImGuiKey_Keypad0},
-                {kp_del, ImGuiKey_KeypadDecimal},
-                {kp_slash, ImGuiKey_KeypadDivide},
-                {kp_minus, ImGuiKey_KeypadSubtract},
-                {kp_plus, ImGuiKey_KeypadAdd},
-                {kp_numlock, ImGuiKey_NumLock},
-                {kp_star, ImGuiKey_KeypadMultiply},
-                {kp_equals, ImGuiKey_KeypadEqual},
-                {mouse_1, ImGuiKey_MouseLeft, 5},
-                {mouse_wheel_down, ImGuiKey_MouseWheelY},
-                {mouse_wheel_up, ImGuiKey_MouseWheelY},
+                {
+                    .first = button_a,
+                    .key = ImGuiKey_GamepadFaceDown,
+                },
+                {
+                    .first = button_b,
+                    .key = ImGuiKey_GamepadFaceRight,
+                },
+                {
+                    .first = button_x,
+                    .key = ImGuiKey_GamepadFaceLeft,
+                },
+                {
+                    .first = button_y,
+                    .key = ImGuiKey_GamepadFaceUp,
+                },
+                {
+                    .first = button_lshldr,
+                    .key = ImGuiKey_GamepadL1,
+                    .count = 2,
+                },
+                {
+                    .first = tab,
+                    .key = ImGuiKey_Tab,
+                },
+                {
+                    .first = enter,
+                    .key = ImGuiKey_Enter,
+                },
+                {
+                    .first = button_start,
+                    .key = ImGuiKey_GamepadStart,
+                    .count = 2,
+                },
+                {
+                    .first = button_lstick,
+                    .key = ImGuiKey_GamepadL3,
+                    .count = 2,
+                },
+                {
+                    .first = button_ltrig,
+                    .key = ImGuiKey_GamepadL2,
+                    .count = 2,
+                },
+                {
+                    .first = dpad_up,
+                    .key = ImGuiKey_GamepadDpadUp,
+                    .count = 2,
+                },
+                {
+                    .first = dpad_left,
+                    .key = ImGuiKey_GamepadDpadLeft,
+                    .count = 2,
+                },
+                {
+                    .first = escape,
+                    .key = ImGuiKey_Escape,
+                },
+                {
+                    .first = apad_up,
+                    .key = ImGuiKey_GamepadLStickUp,
+                    .count = 2,
+                },
+                {
+                    .first = apad_left,
+                    .key = ImGuiKey_GamepadLStickLeft,
+                    .count = 2,
+                },
+                {
+                    .first = space,
+                    .key = ImGuiKey_Space,
+                },
+                {
+                    .first = game::KeyNum{'\''},
+                    .key = ImGuiKey_Apostrophe,
+                },
+                {
+                    .first = game::KeyNum{','},
+                    .key = ImGuiKey_Comma,
+                    .count = 4,
+                },
+                {
+                    .first = game::KeyNum{'0'},
+                    .key = ImGuiKey_0,
+                    .count = 10,
+                },
+                {
+                    .first = game::KeyNum{';'},
+                    .key = ImGuiKey_Semicolon,
+                },
+                {
+                    .first = game::KeyNum{'='},
+                    .key = ImGuiKey_Equal,
+                },
+                {
+                    .first = game::KeyNum{'['},
+                    .key = ImGuiKey_LeftBracket,
+                    .count = 3,
+                },
+                {
+                    .first = game::KeyNum{'`'},
+                    .key = ImGuiKey_GraveAccent,
+                },
+                {
+                    .first = game::KeyNum{'a'},
+                    .key = ImGuiKey_A,
+                    .count = 26,
+                },
+                {
+                    .first = game::KeyNum{'~'},
+                    .key = ImGuiKey_GraveAccent,
+                },
+                {
+                    .first = backspace,
+                    .key = ImGuiKey_Backspace,
+                },
+                {
+                    .first = command,
+                    .key = ImGuiKey_LeftSuper,
+                },
+                {
+                    .first = capslock,
+                    .key = ImGuiKey_CapsLock,
+                },
+                {
+                    .first = pause,
+                    .key = ImGuiKey_Pause,
+                },
+                {
+                    .first = up_arrow,
+                    .key = ImGuiKey_UpArrow,
+                    .count = 2,
+                },
+                {
+                    .first = left_arrow,
+                    .key = ImGuiKey_LeftArrow,
+                    .count = 2,
+                },
+                {
+                    .first = alt,
+                    .key = ImGuiKey_LeftAlt,
+                },
+                {
+                    .first = ctrl,
+                    .key = ImGuiKey_LeftCtrl,
+                },
+                {
+                    .first = shift,
+                    .key = ImGuiKey_LeftShift,
+                },
+                {
+                    .first = ins,
+                    .key = ImGuiKey_Insert,
+                    .count = 2,
+                },
+                {
+                    .first = pgdn,
+                    .key = ImGuiKey_PageDown,
+                },
+                {
+                    .first = pgup,
+                    .key = ImGuiKey_PageUp,
+                },
+                {
+                    .first = home,
+                    .key = ImGuiKey_Home,
+                    .count = 2,
+                },
+                {
+                    .first = f1,
+                    .key = ImGuiKey_F1,
+                    .count = 12,
+                },
+                {
+                    .first = kp_home,
+                    .key = ImGuiKey_Keypad7,
+                    .count = 3,
+                },
+                {
+                    .first = kp_left_arrow,
+                    .key = ImGuiKey_Keypad4,
+                    .count = 3,
+                },
+                {
+                    .first = kp_end,
+                    .key = ImGuiKey_Keypad1,
+                    .count = 3,
+                },
+                {
+                    .first = kp_enter,
+                    .key = ImGuiKey_KeypadEnter,
+                },
+                {
+                    .first = kp_ins,
+                    .key = ImGuiKey_Keypad0,
+                },
+                {
+                    .first = kp_del,
+                    .key = ImGuiKey_KeypadDecimal,
+                },
+                {
+                    .first = kp_slash,
+                    .key = ImGuiKey_KeypadDivide,
+                },
+                {
+                    .first = kp_minus,
+                    .key = ImGuiKey_KeypadSubtract,
+                },
+                {
+                    .first = kp_plus,
+                    .key = ImGuiKey_KeypadAdd,
+                },
+                {
+                    .first = kp_numlock,
+                    .key = ImGuiKey_NumLock,
+                },
+                {
+                    .first = kp_star,
+                    .key = ImGuiKey_KeypadMultiply,
+                },
+                {
+                    .first = kp_equals,
+                    .key = ImGuiKey_KeypadEqual,
+                },
+                {
+                    .first = mouse_1,
+                    .key = ImGuiKey_MouseLeft,
+                    .count = 5,
+                },
+                {
+                    .first = mouse_wheel_down,
+                    .key = ImGuiKey_MouseWheelY,
+                },
+                {
+                    .first = mouse_wheel_up,
+                    .key = ImGuiKey_MouseWheelY,
+                },
             });
         }();
 
@@ -127,7 +311,7 @@ namespace crystal {
         static_assert(mapped(game::KeyNum::right_arrow) == ImGuiKey_RightArrow);
 
         [[nodiscard]] bool withheld(const keys::Event event) {
-            static std::vector<Key> held{};
+            static std::inplace_vector<Key, keys::count> held{};
             static std::array<bool, keys::count> relayed{};
             const auto& [_, source, down] = event;
             const auto key = mapped(source);
@@ -214,7 +398,13 @@ namespace crystal {
                     const std::int32_t down,
                     auto
                 ) {
-                    if (not withheld({client, key, down != 0})) {
+                    const keys::Event event{
+                        .client = client,
+                        .key = key,
+                        .down = down != 0,
+                    };
+
+                    if (not withheld(event)) {
                         next();
                     }
                 }
@@ -227,7 +417,13 @@ namespace crystal {
                     const std::int32_t down,
                     auto
                 ) {
-                    if (not keys::is_gamepad(key) or not withheld({client, key, down != 0})) {
+                    const keys::Event event{
+                        .client = client,
+                        .key = key,
+                        .down = down != 0,
+                    };
+
+                    if (not keys::is_gamepad(key) or not withheld(event)) {
                         next();
                     }
                 }

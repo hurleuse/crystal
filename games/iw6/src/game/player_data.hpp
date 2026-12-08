@@ -58,7 +58,11 @@ namespace crystal::player_data {
     };
 
     [[nodiscard]] inline Path operator/(const Store& store, const game::StatsGroup group) {
-        return {store, group, {}};
+        return {
+            .store = store,
+            .group = group,
+            .keys = {},
+        };
     }
 
     [[nodiscard]] inline std::optional<Path> squad(const Store& store, const game::StatsGroup group) {
@@ -72,7 +76,12 @@ namespace crystal::player_data {
         const auto exists = game::db_x_asset_exists(game::XAssetType::structured_data_def, store.def);
         auto* const data = exists ? store.client(keys::local_client) : nullptr;
 
-        return data != nullptr ? std::optional{game::StructuredDataBuffer{data, store.size}} : std::nullopt;
+        return data != nullptr
+            ? std::optional{game::StructuredDataBuffer{
+                .data = data,
+                .size = store.size,
+            }}
+            : std::nullopt;
     }
 
     [[nodiscard]] inline game::StructuredDataLookup lookup(const Path& path) {
@@ -88,15 +97,21 @@ namespace crystal::player_data {
         return result;
     }
 
-    [[nodiscard]] inline std::set<std::string_view> enum_values(const Path& path) {
+    [[nodiscard]] inline std::vector<std::string_view> enum_values(const Path& path) {
         const auto found = lookup(path);
         const auto& enumeration = found.def->enums[found.type->u.enum_index];
 
-        return std::span{enumeration.entries, static_cast<std::size_t>(enumeration.entry_count)}
+        auto values = std::span{enumeration.entries, static_cast<std::size_t>(enumeration.entry_count)}
             | std::views::transform([](const game::StructuredDataEnumEntry& entry) {
                 return std::string_view{game::sl_convert_to_string(entry.string)};
             })
-            | std::ranges::to<std::set>();
+            | std::ranges::to<std::vector>();
+
+        std::ranges::sort(values);
+        const auto extra = std::ranges::unique(values);
+        values.erase(extra.begin(), extra.end());
+
+        return values;
     }
 
     [[nodiscard]] inline std::size_t string_limit(const Path& path) {
@@ -143,32 +158,29 @@ namespace crystal::player_data {
     void write(Path path, const T& value) {
         auto text = formatted(std::same_as<T, std::string> ? "{}" : "{:d}", value);
 
-        tasks::main.once([path, text] {
+        if (const auto local = player::local(); player::connected(local)) {
+            player::order(local, [path, text](game::Gentity& self) {
+                const auto client = static_cast<std::int32_t>(player::number(self));
+                const game::StructuredDataBuffer server{
+                    .data = path.store.server(client),
+                    .size = path.store.size,
+                };
+
+                write_to(server, path, text);
+            });
+        }
+
+        tasks::main.once([path = std::move(path), text = std::move(text)] {
             if (const auto buffer = client_buffer(path.store)) {
                 write_to(*buffer, path, text);
                 game::live_storage_stats_write_needed(keys::local_client);
             }
         });
-
-        if (const auto local = player::local(); player::connected(local)) {
-            player::order(local, [path = std::move(path), text = std::move(text)](game::Gentity& self) {
-                const auto client = static_cast<std::int32_t>(player::number(self));
-
-                write_to({path.store.server(client), path.store.size}, path, text);
-            });
-        }
     }
 
     inline void write_reserved(const game::StatsGroup group, std::string name, const std::int32_t value) {
-        tasks::main.once([group, name, value] {
-            if (const auto buffer = client_buffer(standard)) {
-                game::live_storage_player_data_set_reserved_int(buffer->data, name.c_str(), value, nullptr, group);
-                game::live_storage_stats_write_needed(keys::local_client);
-            }
-        });
-
         if (const auto local = player::local(); player::connected(local)) {
-            player::order(local, [group, name = std::move(name), value](game::Gentity& self) {
+            player::order(local, [group, name, value](game::Gentity& self) {
                 const auto client = static_cast<std::int32_t>(player::number(self));
 
                 game::live_storage_player_data_set_reserved_int(
@@ -180,13 +192,23 @@ namespace crystal::player_data {
                 );
             });
         }
+
+        tasks::main.once([group, name = std::move(name), value] {
+            if (const auto buffer = client_buffer(standard)) {
+                game::live_storage_player_data_set_reserved_int(buffer->data, name.c_str(), value, nullptr, group);
+                game::live_storage_stats_write_needed(keys::local_client);
+            }
+        });
     }
 
     inline constexpr auto ranked_squad_members = 10;
     inline constexpr auto private_squad_members = 6;
 
     [[nodiscard]] inline std::int32_t rank_xp(const std::int32_t rank) {
-        constexpr string_table::Keyed table{"mp/rankTable.csv", 0};
+        constexpr string_table::Keyed table{
+            .table = "mp/rankTable.csv",
+            .key = 0,
+        };
         const auto max_rank = from_decimal<std::int32_t>(string_table::value(table, "maxrank", 1).value()).value();
         const auto clamped = std::clamp(rank, 0, max_rank);
         const auto column = clamped == max_rank ? 7 : 2;
@@ -223,8 +245,12 @@ namespace crystal::player_data {
         if (const auto local = player::local(); player::connected(local)) {
             player::order(local, [rank](game::Gentity& self) {
                 const auto client = static_cast<std::int32_t>(player::number(self));
+                const game::StructuredDataBuffer server{
+                    .data = standard.server(client),
+                    .size = standard.size,
+                };
 
-                sync_rank_in({standard.server(client), standard.size}, decimal(rank_xp(rank)));
+                sync_rank_in(server, decimal(rank_xp(rank)));
             });
         }
     }
@@ -252,11 +278,12 @@ namespace crystal::player_data {
         const auto member = game::live_storage_get_squad_member_index(group, &buffer);
 
         const auto held = [group, member](const Store& store, const std::size_t first) {
-            const auto root = squad(store, group).value() / member / "loadouts";
-
             return std::views::iota(0uz, store.loadouts)
-                | std::views::transform([first, root](const std::size_t index) {
-                    return Loadout{first + index, root / index};
+                | std::views::transform([first, root = squad(store, group).value() / member / "loadouts"](const std::size_t index) {
+                    return Loadout{
+                        .number = first + index,
+                        .path = root / index,
+                    };
                 });
         };
 

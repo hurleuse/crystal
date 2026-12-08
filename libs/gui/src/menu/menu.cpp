@@ -23,11 +23,29 @@ namespace crystal::gui::menu {
             }
         }
 
-        [[nodiscard]] std::vector<std::size_t> route(const State& state) {
-            return state.trail
-                | std::views::transform(&Level::place)
-                | std::views::transform(&Place::cursor)
-                | std::ranges::to<std::vector>();
+        [[nodiscard]] Route route(const State& state) {
+            Route path{};
+
+            for (const auto& level : state.trail | std::views::take(path.capacity())) {
+                path.push_back(level.place.cursor);
+            }
+
+            return path;
+        }
+
+        [[nodiscard]] Place remembered_place(const State& state, const Route& path) {
+            return (state.remembered | find(path, &std::pair<Route, Place>::first))
+                .transform(&std::pair<Route, Place>::second)
+                .value_or(Place{});
+        }
+
+        void remember(State& state, const Route& path, const Place place) {
+            if (const auto existing = std::ranges::find(state.remembered, path, &std::pair<Route, Place>::first);
+                existing != state.remembered.end()) {
+                existing->second = place;
+            } else {
+                state.remembered.emplace_back(path, place);
+            }
         }
 
         void leave(State& state) {
@@ -39,7 +57,7 @@ namespace crystal::gui::menu {
 
             const auto place = state.trail.back().place;
             state.trail.pop_back();
-            state.remembered.insert_or_assign(route(state), place);
+            remember(state, route(state), place);
             refresh(state);
         }
 
@@ -51,7 +69,12 @@ namespace crystal::gui::menu {
         }
 
         void adjust(const Choice& choice, const int direction) {
-            choice.index.set(moved({choice.index.get(), 0uz}, choice.options.size(), direction).cursor);
+            const Place current{
+                .cursor = choice.index.get(),
+                .first = 0uz,
+            };
+
+            choice.index.set(moved(current, choice.options.size(), direction).cursor);
         }
 
         void select(const Action& action, State& state) {
@@ -62,7 +85,7 @@ namespace crystal::gui::menu {
         void select(const Submenu& submenu, State& state) {
             state.trail.push_back({
                 .source = submenu.open,
-                .place = state.remembered[route(state)],
+                .place = remembered_place(state, route(state)),
             });
             state.refresh_requested = true;
         }
@@ -74,11 +97,9 @@ namespace crystal::gui::menu {
         void select(const Slider& slider, State& state) {
             state.mode = Typing{
                 .limit = 12uz,
-                .accept = [slider](const std::string& text) {
-                    const auto& [value, range] = slider;
-
+                .accept = [set = slider.value.set, range = slider.range](const std::string& text) {
                     if (const auto entered = from_decimal<float>(text)) {
-                        value.set(std::clamp(*entered, range.min, range.max));
+                        set(std::clamp(*entered, range.min, range.max));
                     }
                 },
                 .admits = begins_decimal<float>,
@@ -98,7 +119,12 @@ namespace crystal::gui::menu {
         }
 
         void select(const Keys& keys, State& state) {
-            state.mode = Listening{.binding = keys.binding};
+            state.mode = Listening{
+                .binding = {
+                    .get = keys.binding.get,
+                    .set = keys.binding.set,
+                },
+            };
         }
 
         void select(const Text& text, State& state) {
@@ -133,7 +159,7 @@ namespace crystal::gui::menu {
                 return other.empty() or input::on_gamepad(other.front()) == input::on_gamepad(chord.front());
             });
 
-            binding.push_back(chord);
+            binding.push_back(std::move(chord));
             target.set(std::move(binding));
             state.mode = Browsing{};
         }
@@ -160,8 +186,12 @@ namespace crystal::gui::menu {
             }
 
             for (const auto next : input::typed()) {
-                if (text.size() < limit and admits(text + next)) {
+                if (text.size() < limit) {
                     text.push_back(next);
+
+                    if (not admits(text)) {
+                        text.pop_back();
+                    }
                 }
             }
         }
@@ -219,14 +249,23 @@ namespace crystal::gui::menu {
 
             state.toast_left -= elapsed;
 
-            for (auto& text : state.toasts.collect()) {
+            state.toasts.collect(state.incoming_toasts);
+
+            for (auto& text : state.incoming_toasts) {
                 state.toast = std::move(text);
                 state.toast_left = 3.0f;
             }
+
+            state.incoming_toasts.clear();
         }
     }
 
-    Menu::Menu(Source root) : state_{std::make_unique<State>(std::vector<Level>{{std::move(root), {}, {}}})} {}
+    Menu::Menu(Source root) : state_{std::make_unique<State>()} {
+        state_->trail.push_back({
+            .source = std::move(root),
+            .place = {},
+        });
+    }
 
     Menu::~Menu() = default;
 

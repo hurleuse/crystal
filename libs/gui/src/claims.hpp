@@ -3,9 +3,11 @@
 #include "gui/input.hpp"
 
 namespace crystal::gui::input {
+    using ClaimedChord = std::inplace_vector<Key, 8>;
+
     struct Claims {
         bool everything;
-        Binding chords;
+        std::vector<ClaimedChord> chords;
 
         void clear() {
             everything = false;
@@ -13,8 +15,23 @@ namespace crystal::gui::input {
         }
     };
 
+    struct KeyEvent {
+        Key key;
+        bool down;
+    };
+
+    struct WheelEvent {
+        float steps;
+    };
+
+    struct CharEvent {
+        wchar_t unit;
+    };
+
+    using Event = std::variant<KeyEvent, WheelEvent, CharEvent>;
+
     [[nodiscard]] constexpr bool withholds(const Claims& claimed, const Key key, const std::span<const Key> held) {
-        return claimed.everything or std::ranges::any_of(claimed.chords, [&](const Chord& chord) {
+        return claimed.everything or std::ranges::any_of(claimed.chords, [&](const ClaimedChord& chord) {
             return std::ranges::contains(chord, key) and std::ranges::all_of(chord, [&](const Key part) {
                 return std::ranges::contains(held, part);
             });
@@ -28,14 +45,27 @@ namespace crystal::gui::input {
             and not withholds(chorded, ImGuiKey_GamepadR3, std::span{both}.last(1uz))
             and not withholds(chorded, ImGuiKey_A, both)
             and withholds(chorded, ImGuiKey_Insert, std::array{ImGuiKey_Insert});
-    }({false, {{ImGuiKey_GamepadL2, ImGuiKey_GamepadR3}, {ImGuiKey_Insert}}}));
+    }({
+        .everything = false,
+        .chords = {ClaimedChord{ImGuiKey_GamepadL2, ImGuiKey_GamepadR3}, ClaimedChord{ImGuiKey_Insert}},
+    }));
 
-    static_assert(withholds({true, {}}, ImGuiKey_A, {}));
+    static_assert(withholds(
+        {
+            .everything = true,
+            .chords = {},
+        },
+        ImGuiKey_A,
+        {}
+    ));
 
     // What the frame being painted claims, and what the last frame claimed, for the threads that feed input.
     inline Claims claims{};
     inline Guarded<Claims> enforced{};
+    inline std::atomic<bool> enforced_everything{false};
 
     // Input for the next frame.
-    inline Mailbox<std::function<void(ImGuiIO&)>> pending{};
+    inline Mailbox<Event> pending{};
+
+    void drain_pending(ImGuiIO& io);
 }

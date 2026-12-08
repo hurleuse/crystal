@@ -3,18 +3,24 @@
 namespace crystal::assets {
     inline constexpr std::string_view custom_directory{"custom_scripts"};
 
-    [[nodiscard]] inline std::set<std::string> custom_scripts(const std::string_view extension) {
-        return files::listed(custom_directory)
+    [[nodiscard]] inline std::vector<std::string> custom_scripts(const std::string_view extension) {
+        auto scripts = files::listed(custom_directory)
             | std::views::filter([&](const std::string& file) {
                 return file.ends_with(extension);
             })
             | std::views::transform([&](const std::string& file) {
                 return file.substr(0uz, file.size() - extension.size());
             })
-            | std::ranges::to<std::set>();
+            | std::ranges::to<std::vector>();
+
+        std::ranges::sort(scripts);
+        const auto extra = std::ranges::unique(scripts);
+        scripts.erase(extra.begin(), extra.end());
+
+        return scripts;
     }
 
-    inline std::map<game::XAssetType, std::optional<game::XAssetHeader> (*)(const char*)> providers{};
+    inline reflect::EnumArray<game::XAssetType, std::optional<game::XAssetHeader> (*)(const char*)> providers{};
 
     [[nodiscard]] inline game::XAssetHeader stock(const game::XAssetType type, const char* const name) {
         return memory::original<game::db_find_x_asset_header>(type, name, 0);

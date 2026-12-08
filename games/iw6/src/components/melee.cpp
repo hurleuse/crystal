@@ -69,11 +69,11 @@ namespace crystal {
                 ) != 0;
         }
 
-        void start_lunge(const game::Pmove* const pm) {
-            auto& ps = *pm->ps;
+        void start_lunge(const game::Pmove& pm) {
+            auto& ps = *pm.ps;
             const auto delay = static_cast<float>(ps.weap_state[0].weapon_delay) * 0.001f;
             Vector target{};
-            const auto found = delay > 0.0f and game::pm_melee_get_entity_origin_velocity(pm, target.data(), nullptr);
+            const auto found = delay > 0.0f and game::pm_melee_get_entity_origin_velocity(&pm, target.data(), nullptr);
             const auto toward = planar(target - vector_at(ps.origin));
             const auto distance = length(toward);
 
@@ -86,32 +86,32 @@ namespace crystal {
             ps.melee_charge_time = ps.weap_state[0].weapon_delay;
         }
 
-        void lunge_move(game::Pmove* const pm, game::Pml* const pml, const bool airborne) {
-            auto& ps = *pm->ps;
+        void lunge_move(game::Pmove& pm, game::Pml& pml, const bool airborne) {
+            auto& ps = *pm.ps;
             const auto velocity = vector_at(ps.velocity);
             const auto speed = length(velocity);
             const auto direction = speed > 0.0f ? velocity / speed : Vector{};
             const auto remaining = static_cast<float>(ps.melee_charge_time) * 0.001f;
-            const auto slowed = std::max(speed - speed / remaining * pml->frametime, 0.0f);
+            const auto slowed = std::max(speed - speed / remaining * pml.frametime, 0.0f);
 
             std::ranges::copy(direction * ((slowed + speed) * 0.5f), ps.velocity);
-            game::pm_project_velocity(ps.velocity, pml->ground_trace.normal, ps.velocity);
+            game::pm_project_velocity(ps.velocity, pml.ground_trace.normal, ps.velocity);
 
             if (ps.velocity[0] != 0.0f or ps.velocity[1] != 0.0f) {
-                game::pm_step_slide_move(pm, pml, 0, 1);
+                game::pm_step_slide_move(&pm, &pml, 0, 1);
             }
 
             std::ranges::copy(direction * slowed, ps.velocity);
 
-            if (ps.melee_charge_time <= pml->msec) {
+            if (ps.melee_charge_time <= pml.msec) {
                 game::pm_melee_charge_clear(&ps);
             } else {
-                ps.melee_charge_time -= pml->msec;
+                ps.melee_charge_time -= pml.msec;
             }
 
             // IW4's PM_SetMovementDir reads the displacement; BG_UpdateMovementDir reads the wish direction.
-            std::ranges::copy(planar(direction), pml->wishdir);
-            game::bg_update_movement_dir(pm, pml, airborne);
+            std::ranges::copy(planar(direction), pml.wishdir);
+            game::bg_update_movement_dir(&pm, &pml, airborne);
         }
 
         struct Melee : Component<Melee> {
@@ -187,16 +187,16 @@ namespace crystal {
                     } else if (not charging(ps) or not can_charge(ps)) {
                         game::pm_melee_charge_clear(&ps);
                     } else if (ps.melee_charge_time == 0) {
-                        start_lunge(pm);
+                        start_lunge(*pm);
                     }
                 }
 
                 static void pm_walk_move(const auto next, game::Pmove* const pm, game::Pml* const pml) {
-                    lunging(*pm->ps) ? lunge_move(pm, pml, false) : next();
+                    lunging(*pm->ps) ? lunge_move(*pm, *pml, false) : next();
                 }
 
                 static void pm_air_move(const auto next, game::Pmove* const pm, game::Pml* const pml) {
-                    lunging(*pm->ps) ? lunge_move(pm, pml, true) : next();
+                    lunging(*pm->ps) ? lunge_move(*pm, *pml, true) : next();
                 }
 
                 static std::int32_t pm_weapon_check_for_off_hand_lock_view(

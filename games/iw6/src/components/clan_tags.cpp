@@ -1,6 +1,8 @@
 namespace crystal {
     namespace {
-        thread_local std::string message_name{};
+        constexpr auto tagged_capacity = 128uz;
+
+        thread_local std::array<char, tagged_capacity> message_name{};
 
         [[nodiscard]] bool custom(const std::int32_t controller) {
             const auto style = memory::original<game::gamer_profile_get_using_elite_clan_tag>(controller);
@@ -8,19 +10,36 @@ namespace crystal {
             return style == game::ClanTagStyle::none and *game::gamer_profile_get_clan_name(controller) != '\0';
         }
 
-        [[nodiscard]] std::string tagged(const auto& holder, const std::string_view name, const char reset = '7') {
+        [[nodiscard]] CStringView tagged_into(
+            const auto& holder,
+            const std::string_view name,
+            std::array<char, tagged_capacity>& buffer,
+            const char reset = '7'
+        ) {
             const std::string_view text{holder.elite_clan_tag_text};
             const auto style = static_cast<game::ClanTagStyle>(holder.use_elite_clan_tag);
 
             if (text.empty() or style == game::ClanTagStyle::none) {
-                return std::string{name};
+                return copy_terminated(buffer, name);
             }
 
-            if (style == game::ClanTagStyle::plain) {
-                return formatted("[{}]{}", text, name);
-            }
+            constexpr auto limit = static_cast<std::ptrdiff_t>(tagged_capacity - 1uz);
+            char* const end = style == game::ClanTagStyle::plain
+                ? std::format_to_n(buffer.data(), limit, "[{}]{}", text, name).out
+                : std::format_to_n(
+                    buffer.data(),
+                    limit,
+                    "[^{}{}^{}]{}",
+                    style == game::ClanTagStyle::yellow ? '3' : '1',
+                    text,
+                    reset,
+                    name
+                ).out;
+            *end = '\0';
 
-            return formatted("[^{}{}^{}]{}", style == game::ClanTagStyle::yellow ? '3' : '1', text, reset, name);
+            return *CStringView::from_terminated(
+                std::span{buffer}.first(static_cast<std::size_t>(end - buffer.data()) + 1uz)
+            );
         }
 
         [[nodiscard]] std::int32_t retagged(
@@ -33,7 +52,8 @@ namespace crystal {
         ) {
             if (found != 0 and game::cl_local_client_is_in_game(local) != 0) {
                 const auto& holder = game::cg.get()->bgs.clientinfo[client];
-                copy_terminated(field, tagged(holder, name, reset));
+                std::array<char, tagged_capacity> buffer{};
+                copy_terminated(field, tagged_into(holder, name, buffer, reset));
             }
 
             return found;
@@ -73,7 +93,8 @@ namespace crystal {
                     }
 
                     const auto& holder = game::cg.get()->bgs.clientinfo[client];
-                    const auto name = tagged(holder, holder.name);
+                    std::array<char, tagged_capacity> buffer{};
+                    const auto name = tagged_into(holder, holder.name, buffer);
                     game::hksi_lua_pushlstring(state, name.data(), name.size());
 
                     return 1;
@@ -81,7 +102,8 @@ namespace crystal {
 
                 static void client_scr_get_name(game::Gclient* const client, const game::ClientFields*) {
                     const auto& holder = client->sess.cs;
-                    game::scr_add_string(tagged(holder, holder.name).c_str());
+                    std::array<char, tagged_capacity> buffer{};
+                    game::scr_add_string(tagged_into(holder, holder.name, buffer).c_str());
                 }
 
                 static void scr_construct_message_string_entity_name(
@@ -89,8 +111,7 @@ namespace crystal {
                     const char*& name
                 ) {
                     const auto& holder = entity->client->sess.cs;
-                    message_name = tagged(holder, holder.name);
-                    name = message_name.c_str();
+                    name = tagged_into(holder, holder.name, message_name).c_str();
                 }
             };
         };

@@ -31,9 +31,15 @@ namespace crystal::config {
 
     template<typename T>
     void Stored<T>::sync() {
+        auto current = this->snapshot();
+
+        if (current == synced_) {
+            return;
+        }
+
         std::string text{};
 
-        if (const auto error = glz::write<options>(*this->snapshot(), text)) {
+        if (const auto error = glz::write<options>(*current, text)) {
             panic("cannot format {}: {}", std::meta::display_string_of(^^T), glz::format_error(error, text));
         }
 
@@ -41,5 +47,7 @@ namespace crystal::config {
             files::write(file_, text);
             saved_ = std::move(text);
         }
+
+        synced_ = std::move(current);
     }
 }

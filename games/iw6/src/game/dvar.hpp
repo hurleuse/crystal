@@ -36,20 +36,35 @@ namespace crystal::dvar {
     using Patch = std::move_only_function<void(Type, Flags&, game::DvarValue&, game::DvarLimits&) const>;
 
     inline std::vector<std::pair<std::string_view, Patch>> overrides{};
-    inline Guarded<std::map<const game::Dvar*, std::string>> descriptions{};
+    // Dvar_Register* callers pass static string literals (the engine itself does not copy descriptions).
+    inline std::array<std::atomic<const char*>, game::dvar_pool_size> descriptions{};
 
-    inline void record_description(const game::Dvar* const dvar, const std::string_view text) {
-        descriptions.with([dvar, text](std::map<const game::Dvar*, std::string>& table) {
-            table.insert_or_assign(dvar, std::string{text});
-        });
+    [[nodiscard]] inline std::optional<std::size_t> pool_index(const game::Dvar& dvar) {
+        const auto address = reinterpret_cast<std::uintptr_t>(&dvar);
+        const auto base = reinterpret_cast<std::uintptr_t>(game::dvar_pool.get());
+        const auto span = game::dvar_pool_size * sizeof(game::Dvar);
+
+        if (address < base or address - base >= span or (address - base) % sizeof(game::Dvar) != 0uz) {
+            return std::nullopt;
+        }
+
+        return (address - base) / sizeof(game::Dvar);
     }
 
-    [[nodiscard]] inline std::string help(const game::Dvar& dvar) {
-        return descriptions.with([&dvar](const std::map<const game::Dvar*, std::string>& table) {
-            const auto found = table.find(&dvar);
+    inline void record_description(const game::Dvar& dvar, const char* const text) {
+        if (const auto slot = pool_index(dvar)) {
+            descriptions[*slot].store(text, std::memory_order_release);
+        }
+    }
 
-            return found != table.end() ? found->second : std::string{};
-        });
+    [[nodiscard]] inline std::string_view help(const game::Dvar& dvar) {
+        if (const auto slot = pool_index(dvar)) {
+            if (const auto* const text = descriptions[*slot].load(std::memory_order_acquire)) {
+                return text;
+            }
+        }
+
+        return {};
     }
 
     [[nodiscard]] inline const game::Dvar& at(const char* const name) {
@@ -173,7 +188,7 @@ namespace crystal::dvar {
             .value = game::dvar_displayable_value(&dvar),
             .reset = game::dvar_value_to_string(&dvar, dvar.reset),
             .domain = domain_text(dvar),
-            .help = help(dvar),
+            .help = std::string{help(dvar)},
         };
     }
 
@@ -207,7 +222,11 @@ namespace crystal::dvar {
                 panic("dvar '{}' is registered as {}, not {}", name, type, kind);
             }
 
-            Definition<kind> definition{flags, value.[: value_of<kind> :], limits.[: limits_of<kind> :]};
+            Definition<kind> definition{
+                .flags = flags,
+                .value = value.[: value_of<kind> :],
+                .limits = limits.[: limits_of<kind> :],
+            };
             Edit(definition);
         });
     }

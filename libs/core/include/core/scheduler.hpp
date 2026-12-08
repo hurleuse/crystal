@@ -37,9 +37,10 @@ namespace crystal::scheduler {
             std::uint64_t generation;
         };
 
-        std::optional<Duration> advance(std::vector<Job> arrived, Duration elapsed);
+        std::optional<Duration> advance(Duration elapsed);
 
         Mailbox<Job> posted_;
+        std::vector<Job> arrived_;
         std::vector<Job> jobs_;
     };
 }

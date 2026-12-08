@@ -13,8 +13,16 @@ namespace crystal::gui::host {
 
     struct Samples {
         bool toggle = true;
-        [[=menu::Range{0.0f, 100.0f, 5.0f}]] int whole = 40;
-        [[=menu::Range{0.0f, 1.0f, 0.05f}]] float fraction = 0.5f;
+        [[=menu::Range{
+            .min = 0.0f,
+            .max = 100.0f,
+            .step = 5.0f,
+        }]] int whole = 40;
+        [[=menu::Range{
+            .min = 0.0f,
+            .max = 1.0f,
+            .step = 0.05f,
+        }]] float fraction = 0.5f;
         Flavor choice;
         [[=menu::Caption{"Optional Choice"}]] std::optional<Flavor> optional;
         std::string text = "crystal";
@@ -22,8 +30,16 @@ namespace crystal::gui::host {
     };
 
     struct Backdrop {
-        [[=menu::Range{0.0f, 4.0f, 0.25f}]] float speed = 1.0f;
-        [[=menu::Range{0.0f, 40.0f, 1.0f}]] int shapes = 14;
+        [[=menu::Range{
+            .min = 0.0f,
+            .max = 4.0f,
+            .step = 0.25f,
+        }]] float speed = 1.0f;
+        [[=menu::Range{
+            .min = 0.0f,
+            .max = 40.0f,
+            .step = 1.0f,
+        }]] int shapes = 14;
         bool text = true;
     };
 

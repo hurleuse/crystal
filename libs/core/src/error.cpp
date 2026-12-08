@@ -17,7 +17,10 @@ namespace crystal {
     }
 
     void panic_formatted(const std::string_view pattern, const std::format_args args) {
-        log::error("panic: {}\n{}", std::vformat(pattern, args), std::stacktrace::current(2));
+        log::write_sinks(
+            log::Level::error,
+            std::format("panic: {}\n{}", std::vformat(pattern, args), std::stacktrace::current(2))
+        );
         std::abort();
     }
 

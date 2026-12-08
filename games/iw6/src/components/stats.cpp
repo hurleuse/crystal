@@ -9,7 +9,10 @@ namespace crystal {
         using Stat = std::pair<player_data::Path, std::int32_t>;
 
         constexpr auto squad_member_xp = 1230080;
-        constexpr string_table::Keyed squad_unlocks{"mp/squadunlocktable.csv", 3};
+        constexpr string_table::Keyed squad_unlocks{
+            .table = "mp/squadunlocktable.csv",
+            .key = 3,
+        };
         constexpr auto challenge_tiers = 8;
         constexpr auto first_target_column = 9;
 
@@ -43,7 +46,7 @@ namespace crystal {
                 const auto state = static_cast<std::int32_t>(targets.size()) + 1;
                 const auto progress = targets.empty() ? 0 : *targets.back();
 
-                stats.append_range(challenge(string_table::cell(source, row, 0), state, progress));
+                stats.append_range(challenge(string_table::cell(source, row, 0), state, progress) | std::views::as_rvalue);
             }
         }
 
@@ -67,7 +70,9 @@ namespace crystal {
                     }
                 }
 
-                stats.append_range(challenge(formatted("ch_squad_member{}_purchase", index + 1), 2, 1));
+                stats.append_range(
+                    challenge(formatted("ch_squad_member{}_purchase", index + 1), 2, 1) | std::views::as_rvalue
+                );
             }
 
             const auto private_squad = player_data::squad(standard, private_).value();
@@ -83,22 +88,21 @@ namespace crystal {
                     const auto aliens = standard / coop / "alienPlayerStats";
                     const auto past_titles = standard / common / "pastTitleData";
 
-                    std::vector<Stat> stats{
-                        {aliens / "prestige", 25},
-                        {aliens / "experience", 1845000},
-                        {aliens / "rank", 31},
-                        {aliens / "revives", 100},
-                        {aliens / "kills", 10000},
-                        {aliens / "escaped", 10},
-                        {aliens / "headShots", 5},
-                        {past_titles / "playedmw3", 1},
-                        {past_titles / "playedblackops2", 1},
-                        {past_titles / "mw3prestige", 20},
-                        {past_titles / "blackops2prestige", 11},
-                        {standard / ranked / "unlockPoints", 5000},
-                        {standard / ranked / "experience", squad_member_xp},
-                        {standard / ranked / "prestige", 10},
-                    };
+                    std::vector<Stat> stats{};
+                    stats.emplace_back(aliens / "prestige", 25);
+                    stats.emplace_back(aliens / "experience", 1845000);
+                    stats.emplace_back(aliens / "rank", 31);
+                    stats.emplace_back(aliens / "revives", 100);
+                    stats.emplace_back(aliens / "kills", 10000);
+                    stats.emplace_back(aliens / "escaped", 10);
+                    stats.emplace_back(aliens / "headShots", 5);
+                    stats.emplace_back(past_titles / "playedmw3", 1);
+                    stats.emplace_back(past_titles / "playedblackops2", 1);
+                    stats.emplace_back(past_titles / "mw3prestige", 20);
+                    stats.emplace_back(past_titles / "blackops2prestige", 11);
+                    stats.emplace_back(standard / ranked / "unlockPoints", 5000);
+                    stats.emplace_back(standard / ranked / "experience", squad_member_xp);
+                    stats.emplace_back(standard / ranked / "prestige", 10);
 
                     add_squad(stats);
                     add_challenges(stats);

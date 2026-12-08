@@ -85,7 +85,12 @@ namespace crystal {
                 return log::warn("usage: {} [yaw]", call.args.front());
             }
 
-            walking = yaw ? std::optional{Walk{*yaw, to_ledge}} : std::nullopt;
+            walking = yaw
+                ? std::optional{Walk{
+                    .yaw = *yaw,
+                    .to_ledge = to_ledge,
+                }}
+                : std::nullopt;
         }
 
         struct Movement : Component<Movement> {

@@ -35,16 +35,46 @@ namespace crystal {
         static constexpr auto facets = ^^crystal::facets;
 
         static constexpr auto order = std::to_array<component::Facet<Stage>>({
-            {"Imports", Stage::post_start},
-            {"Hooks", Stage::post_unpack},
-            {"Dvars", Stage::post_unpack},
-            {"Assets", Stage::post_unpack},
-            {"Commands", Stage::post_unpack},
-            {"Fallbacks", Stage::post_unpack},
-            {"Keys", Stage::post_unpack},
-            {"Builtins", Stage::post_unpack},
-            {"Binds", Stage::post_unpack},
-            {"Menu", Stage::post_unpack},
+            {
+                .name = "Imports",
+                .installed = Stage::post_start,
+            },
+            {
+                .name = "Hooks",
+                .installed = Stage::post_unpack,
+            },
+            {
+                .name = "Dvars",
+                .installed = Stage::post_unpack,
+            },
+            {
+                .name = "Assets",
+                .installed = Stage::post_unpack,
+            },
+            {
+                .name = "Commands",
+                .installed = Stage::post_unpack,
+            },
+            {
+                .name = "Fallbacks",
+                .installed = Stage::post_unpack,
+            },
+            {
+                .name = "Keys",
+                .installed = Stage::post_unpack,
+            },
+            {
+                .name = "Builtins",
+                .installed = Stage::post_unpack,
+            },
+            {
+                .name = "Binds",
+                .installed = Stage::post_unpack,
+            },
+            {
+                .name = "Menu",
+                .installed = Stage::post_unpack,
+            },
         });
     };
 

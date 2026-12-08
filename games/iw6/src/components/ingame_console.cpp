@@ -142,19 +142,16 @@ namespace crystal {
             std::vector<gui::Console::Match> matches{};
             matches.reserve(all.size());
 
-            dvar::descriptions.with([&](const std::map<const game::Dvar*, std::string>& table) {
-                for (const auto* const dvar : all) {
-                    if (dvar->name != nullptr and *dvar->name != '\0') {
-                        const auto found = table.find(dvar);
-                        matches.push_back({
-                            .name = dvar->name,
-                            .value = dvar_value_text(*dvar, dvar->current),
-                            .detail = found != table.end() ? found->second : std::string{},
-                            .kind = gui::Console::MatchKind::dvar,
-                        });
-                    }
+            for (const auto* const dvar : all) {
+                if (dvar->name != nullptr and *dvar->name != '\0') {
+                    matches.push_back({
+                        .name = dvar->name,
+                        .value = dvar_value_text(*dvar, dvar->current),
+                        .detail = std::string{dvar::help(*dvar)},
+                        .kind = gui::Console::MatchKind::dvar,
+                    });
                 }
-            });
+            }
 
             return matches;
         }
@@ -186,10 +183,10 @@ namespace crystal {
             ensure_arenas();
 
             return level::maps()
-                | std::views::transform([](const level::Named& entry) {
+                | std::views::transform([](level::Named& entry) {
                     return gui::Console::Match{
-                        .name = entry.id,
-                        .value = entry.label,
+                        .name = std::move(entry.id),
+                        .value = std::move(entry.label),
                         .kind = gui::Console::MatchKind::argument,
                     };
                 })
@@ -200,10 +197,10 @@ namespace crystal {
             ensure_arenas();
 
             return level::game_types()
-                | std::views::transform([](const level::Named& entry) {
+                | std::views::transform([](level::Named& entry) {
                     return gui::Console::Match{
-                        .name = entry.id,
-                        .value = entry.label,
+                        .name = std::move(entry.id),
+                        .value = std::move(entry.label),
                         .kind = gui::Console::MatchKind::argument,
                     };
                 })
@@ -212,7 +209,6 @@ namespace crystal {
 
         [[nodiscard]] std::vector<gui::Console::Match> key_matches() {
             std::vector<gui::Console::Match> matches{};
-            std::set<std::string> seen{};
 
             for (const auto key : keys::all()) {
                 const auto* const name = game::key_keynum_to_string(key, 0, 1);
@@ -223,7 +219,7 @@ namespace crystal {
 
                 const std::string_view text{name};
 
-                if (text.contains("UNKNOWN") or not seen.emplace(text).second) {
+                if (text.contains("UNKNOWN") or std::ranges::contains(matches, text, &gui::Console::Match::name)) {
                     continue;
                 }
 
@@ -392,17 +388,17 @@ namespace crystal {
             }
 
             return gui::Console::DvarInfo{
-                .name = dvar->name != nullptr ? dvar->name : name.c_str(),
+                .name = dvar->name,
                 .value = dvar_value_text(*dvar, dvar->current),
                 .reset = dvar_value_text(*dvar, dvar->reset),
-                .description = dvar::help(*dvar),
+                .description = std::string{dvar::help(*dvar)},
                 .domain = dvar::domain_text(*dvar),
                 .enumeration = dvar->type == game::DvarType::enumeration,
             };
         }
 
         [[nodiscard]] std::optional<std::string> command_name(const CStringView name) {
-            for (const auto* const cmd : command::all()) {
+            for (const auto* cmd = *game::cmd_functions.get(); cmd != nullptr; cmd = cmd->next) {
                 if (cmd->name != nullptr and iequals(cmd->name, name)) {
                     return std::string{cmd->name};
                 }
@@ -490,7 +486,7 @@ namespace crystal {
 
                     if (dvar != nullptr and dvar->type == game::DvarType::boolean) {
                         if (const auto replacement = bool_alias(words[value_index])) {
-                            words[value_index] = std::string{*replacement};
+                            words[value_index] = *replacement;
                             changed = true;
                         }
                     }

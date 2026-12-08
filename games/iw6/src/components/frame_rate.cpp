@@ -34,10 +34,18 @@ namespace crystal {
                 const auto& io = ImGui::GetIO();
                 const auto canvas = gui::Canvas::screen();
                 const ImVec2 corner{io.DisplaySize.x / canvas.scale - margin.x, margin.y};
-                const auto rate = std::format("{:.0f}", io.Framerate);
+                std::array<char, 16> buffer{};
+                const auto [end, _] = std::format_to_n(buffer.data(), buffer.size(), "{:.0f}", io.Framerate);
+                const std::string_view rate{buffer.data(), end};
 
                 for (const auto& [offset, color] : layers) {
-                    canvas.text(corner + offset, rate, {style.font, gui::theme::font_size, color}, {1.0f, 0.0f});
+                    const gui::Label label{
+                        .font = style.font,
+                        .size = gui::theme::font_size,
+                        .color = color,
+                    };
+
+                    canvas.text(corner + offset, rate, label, {1.0f, 0.0f});
                 }
             }
         };

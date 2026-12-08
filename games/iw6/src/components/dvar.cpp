@@ -12,7 +12,7 @@ namespace crystal {
                 and description != nullptr
                 and *description != '\0'
             ) {
-                dvar::record_description(dvar, description);
+                dvar::record_description(*dvar, description);
             }
 
             return dvar;

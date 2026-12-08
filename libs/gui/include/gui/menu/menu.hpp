@@ -8,16 +8,47 @@
 
 namespace crystal::gui::menu {
     struct Tint {
-        [[=Range{0.0f, 255.0f, 5.0f}]] int red = 30;
-        [[=Range{0.0f, 255.0f, 5.0f}]] int green = 45;
-        [[=Range{0.0f, 255.0f, 5.0f}]] int blue = 195;
+        [[=Range{
+            .min = 0.0f,
+            .max = 255.0f,
+            .step = 5.0f,
+        }]] int red = 30;
+        [[=Range{
+            .min = 0.0f,
+            .max = 255.0f,
+            .step = 5.0f,
+        }]] int green = 45;
+        [[=Range{
+            .min = 0.0f,
+            .max = 255.0f,
+            .step = 5.0f,
+        }]] int blue = 195;
     };
 
     struct Style {
-        [[=Range{0.0f, 1920.0f, 10.0f}]] int x = 1400;
-        [[=Range{0.0f, 1080.0f, 10.0f}]] int y = 350;
-        [[=Range{50.0f, 200.0f, 5.0f}]] int size = 100;
-        [[=Caption{"Corner Radius"}, =Range{0.0f, 32.0f, 1.0f}]] int rounding = 8;
+        [[=Range{
+            .min = 0.0f,
+            .max = 1920.0f,
+            .step = 10.0f,
+        }]] int x = 1400;
+        [[=Range{
+            .min = 0.0f,
+            .max = 1080.0f,
+            .step = 10.0f,
+        }]] int y = 350;
+        [[=Range{
+            .min = 50.0f,
+            .max = 200.0f,
+            .step = 5.0f,
+        }]] int size = 100;
+        [[
+            =Caption{"Corner Radius"},
+            =Range{
+                .min = 0.0f,
+                .max = 32.0f,
+                .step = 1.0f,
+            }
+        ]] int rounding = 8;
         Tint color;
         Font font = Font::segoe;
         bool animated = true;

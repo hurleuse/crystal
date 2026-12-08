@@ -13,13 +13,23 @@ namespace crystal {
             arrival_.notify_one();
         }
 
-        [[nodiscard]] std::vector<T> collect() {
-            const std::scoped_lock _{mutex_};
+        void collect(std::vector<T>& out) {
+            out.clear();
 
-            return std::exchange(items_, {});
+            const std::scoped_lock _{mutex_};
+            items_.swap(out);
         }
 
-        [[nodiscard]] std::vector<T> await(const std::optional<std::chrono::nanoseconds> patience) {
+        [[nodiscard]] std::vector<T> collect() {
+            std::vector<T> out{};
+            collect(out);
+
+            return out;
+        }
+
+        void await(const std::optional<std::chrono::nanoseconds> patience, std::vector<T>& out) {
+            out.clear();
+
             std::unique_lock lock{mutex_};
 
             const auto arrived = [this] {
@@ -32,7 +42,14 @@ namespace crystal {
                 arrival_.wait(lock, arrived);
             }
 
-            return std::exchange(items_, {});
+            items_.swap(out);
+        }
+
+        [[nodiscard]] std::vector<T> await(const std::optional<std::chrono::nanoseconds> patience) {
+            std::vector<T> out{};
+            await(patience, out);
+
+            return out;
         }
 
     private:

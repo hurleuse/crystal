@@ -28,6 +28,20 @@ namespace crystal {
         reflect::EnumArray<game::PlayerHandIndex, std::optional<Blend>> blends{};
 
         template<std::meta::info... Path>
+        [[nodiscard]] auto variant_value(const Settings::Weapons& weapons, const game::Weapon weapon) {
+            using Value = std::remove_cvref_t<decltype(reflect::field_at<Path...>(std::declval<Settings::Variant&>()))>;
+
+            if (weapons.variants.empty()) {
+                return Value{};
+            }
+
+            std::array<char, 1024uz> buffer{};
+            const auto entry = lookup(weapons.variants, weapon::variant_into(weapon, buffer));
+
+            return entry ? reflect::field_at<Path...>(*entry) : Value{};
+        }
+
+        template<std::meta::info... Path>
         [[nodiscard]] auto preference(const std::string& name) {
             using Value = std::remove_cvref_t<decltype(reflect::field_at<Path...>(std::declval<Settings::Variant&>()))>;
 
@@ -48,11 +62,14 @@ namespace crystal {
 
         template<std::meta::info Behaviour>
         [[nodiscard]] bool handled(const game::PlayerState& state, const game::Weapon weapon) {
-            return player::is_local(state)
-                and (
-                    settings<Settings::Weapons>()->all.[: Behaviour :]
-                    or preference<^^Settings::Variant::handling, Behaviour>(weapon::variant(weapon)).get()
-                );
+            if (not player::is_local(state)) {
+                return false;
+            }
+
+            const auto& [weapons] = settings<Settings::Weapons>();
+
+            return weapons.all.[: Behaviour :]
+                or variant_value<^^Settings::Variant::handling, Behaviour>(weapons, weapon);
         }
 
         [[nodiscard]] bool firing(const game::PlayerActiveWeaponState& hand) {
@@ -72,7 +89,7 @@ namespace crystal {
             }
         }
 
-        [[nodiscard]] std::vector<gui::menu::Row> animation_rows(const std::string_view leading, const Chosen cut) {
+        [[nodiscard]] std::vector<gui::menu::Row> animation_rows(const std::string_view leading, const Chosen& cut) {
             auto present = reflect::enumerators<WeapAnimFiles>
                 | std::views::filter([](const WeapAnimFiles animation) {
                     return animation > WeapAnimFiles::root
@@ -86,9 +103,12 @@ namespace crystal {
             });
 
             const auto frame = cut.get().value_or(Settings::Cut{}).frame;
-            std::vector<gui::menu::Option<std::optional<Settings::Cut>>> options{
-                {std::nullopt, std::string{gui::menu::none_label}},
-            };
+            std::vector<gui::menu::Option<std::optional<Settings::Cut>>> options{};
+            options.reserve(present.size() + 1uz);
+            options.push_back({
+                .value = std::nullopt,
+                .label = std::string{gui::menu::none_label},
+            });
 
             for (const auto animation : present) {
                 const Settings::Cut picked{
@@ -96,39 +116,60 @@ namespace crystal {
                     .frame = std::min(frame, weapon::frame_count(animation)),
                 };
 
-                options.emplace_back(picked, titled(reflect::enum_name(animation).value()));
+                options.push_back({
+                    .value = picked,
+                    .label = titled(reflect::enum_name(animation).value()),
+                });
             }
 
-            return gui::menu::marked(cut, options);
+            return gui::menu::marked(cut, std::move(options));
         }
 
         [[nodiscard]] std::vector<gui::menu::Row> cut_rows(
             const std::string_view title,
             const std::string_view leading,
-            const Chosen cut
+            Chosen cut
         ) {
-            std::vector<gui::menu::Row> rows{
-                gui::menu::submenu(std::string{title}, [leading, cut] {
+            const auto current = cut.get();
+            const auto has_frame = current and weapon::anim_parts(current->animation) != nullptr;
+            std::vector<gui::menu::Row> rows{};
+
+            if (not has_frame) {
+                rows.push_back(gui::menu::submenu(std::string{title}, [leading, cut = std::move(cut)] {
                     return animation_rows(leading, cut);
-                }),
-            };
+                }));
 
-            if (const auto current = cut.get(); current and weapon::anim_parts(current->animation) != nullptr) {
-                const auto last = static_cast<float>(weapon::frame_count(current->animation));
-                const auto frame = gui::menu::adapted<float>(
-                    cut,
-                    [](const std::optional<Settings::Cut>& chosen) {
-                        return static_cast<float>(chosen->frame);
-                    },
-                    [](std::optional<Settings::Cut> chosen, const float value) {
-                        chosen->frame = static_cast<int>(value);
-
-                        return chosen;
-                    }
-                );
-
-                rows.emplace_back(formatted("{} Frame", title), gui::menu::Slider{frame, {0.0f, last, 1.0f}});
+                return rows;
             }
+
+            rows.push_back(gui::menu::submenu(std::string{title}, [leading, cut] {
+                return animation_rows(leading, cut);
+            }));
+
+            const auto last = static_cast<float>(weapon::frame_count(current->animation));
+            auto frame = gui::menu::adapted<float>(
+                std::move(cut),
+                [](const std::optional<Settings::Cut>& chosen) {
+                    return static_cast<float>(chosen->frame);
+                },
+                [](std::optional<Settings::Cut> chosen, const float value) {
+                    chosen->frame = static_cast<int>(value);
+
+                    return chosen;
+                }
+            );
+
+            rows.emplace_back(
+                formatted("{} Frame", title),
+                gui::menu::Slider{
+                    .value = std::move(frame),
+                    .range = {
+                        .min = 0.0f,
+                        .max = last,
+                        .step = 1.0f,
+                    },
+                }
+            );
 
             return rows;
         }
@@ -300,7 +341,7 @@ namespace crystal {
                     using enum WeapAnimFiles;
                     const auto raised = one_of(animation, raise, first_raise, quick_raise, empty_raise);
                     const auto shax = raised and raising
-                        ? preference<^^Settings::Variant::shax>(weapon::variant(weapon)).get()
+                        ? variant_value<^^Settings::Variant::shax>(*settings<Settings::Weapons>(), weapon)
                         : std::nullopt;
                     const auto loaded = [](const Settings::Cut& cut) {
                         return weapon::anim_parts(cut.animation) != nullptr;
@@ -363,54 +404,64 @@ namespace crystal {
         return &state == &game::cg.get()->predicted_player_state
             and (game::cg_pmove.get()->cmd.buttons & melee_button) == 0u
             and std::ranges::any_of(state.weap_state, firing)
-            and preference<^^Settings::Variant::ads_on_fire>(weapon::variant(state.weap_common.weapon)).get();
+            and variant_value<^^Settings::Variant::ads_on_fire>(
+                *settings<Settings::Weapons>(),
+                state.weap_common.weapon
+            );
     }
 
     gui::menu::Page weapon_handling::page(const game::Weapon weapon) {
         const auto name = weapon::variant(weapon);
-        const auto shax = preference<^^Settings::Variant::shax>(name);
+        auto shax = preference<^^Settings::Variant::shax>(name);
 
         auto rows = reflect::map_fields<Settings::Handling>([&name]<std::meta::info Behaviour> {
             return gui::menu::Row{
                 gui::menu::caption<Behaviour>(),
-                gui::menu::Toggle{preference<^^Settings::Variant::handling, Behaviour>(name)},
+                gui::menu::Toggle{.state = preference<^^Settings::Variant::handling, Behaviour>(name)},
             };
         }) | std::ranges::to<std::vector>();
 
         rows.emplace_back(
             gui::menu::caption<^^Settings::Variant::ads_on_fire>(),
-            gui::menu::Toggle{preference<^^Settings::Variant::ads_on_fire>(name)}
+            gui::menu::Toggle{.state = preference<^^Settings::Variant::ads_on_fire>(name)}
         );
 
-        rows.append_range(cut_rows("Shax", "reload", gui::menu::adapted<std::optional<Settings::Cut>>(
-            shax,
-            [](const std::optional<Settings::Shax>& chosen) -> std::optional<Settings::Cut> {
-                return chosen.transform(&Settings::Shax::cut);
-            },
-            [](const std::optional<Settings::Shax>& chosen, const std::optional<Settings::Cut>& value) {
-                return value.transform([&chosen](const Settings::Cut& picked) {
-                    return Settings::Shax{
-                        .cut = picked,
-                        .prior = chosen.and_then(&Settings::Shax::prior),
-                    };
-                });
-            }
-        )));
+        rows.append_range(
+            cut_rows("Shax", "reload", gui::menu::adapted<std::optional<Settings::Cut>>(
+                shax,
+                [](const std::optional<Settings::Shax>& chosen) -> std::optional<Settings::Cut> {
+                    return chosen.transform(&Settings::Shax::cut);
+                },
+                [](const std::optional<Settings::Shax>& chosen, const std::optional<Settings::Cut>& value) {
+                    return value.transform([&chosen](const Settings::Cut& picked) {
+                        return Settings::Shax{
+                            .cut = picked,
+                            .prior = chosen.and_then(&Settings::Shax::prior),
+                        };
+                    });
+                }
+            )) | std::views::as_rvalue
+        );
 
         if (shax.get()) {
-            rows.append_range(cut_rows("Shax Prior", "raise", gui::menu::adapted<std::optional<Settings::Cut>>(
-                shax,
-                [](const std::optional<Settings::Shax>& chosen) {
-                    return chosen.and_then(&Settings::Shax::prior);
-                },
-                [](std::optional<Settings::Shax> chosen, const std::optional<Settings::Cut>& value) {
-                    chosen->prior = value;
+            rows.append_range(
+                cut_rows("Shax Prior", "raise", gui::menu::adapted<std::optional<Settings::Cut>>(
+                    std::move(shax),
+                    [](const std::optional<Settings::Shax>& chosen) {
+                        return chosen.and_then(&Settings::Shax::prior);
+                    },
+                    [](std::optional<Settings::Shax> chosen, const std::optional<Settings::Cut>& value) {
+                        chosen->prior = value;
 
-                    return chosen;
-                }
-            )));
+                        return chosen;
+                    }
+                )) | std::views::as_rvalue
+            );
         }
 
-        return {weapon::caption(weapon), std::move(rows)};
+        return {
+            .title = weapon::caption(weapon),
+            .rows = std::move(rows),
+        };
     }
 }

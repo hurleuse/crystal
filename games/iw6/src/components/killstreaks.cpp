@@ -28,12 +28,11 @@ namespace crystal {
                         }
                     };
 
-                    std::vector<gui::menu::Row> all{
-                        {"Fill Streaks", gui::menu::Action{[] {
-                            player::call(player::local(), "killstreaks::fill_killstreaks");
-                        }}},
-                        std::move(use_waiter),
-                    };
+                    std::vector<gui::menu::Row> all{};
+                    all.emplace_back("Fill Streaks", gui::menu::Action{.run = [] {
+                        player::call(player::local(), "killstreaks::fill_killstreaks");
+                    }});
+                    all.push_back(std::move(use_waiter));
 
                     for (const auto& package : killstreak::packages) {
                         all.push_back(gui::menu::submenu(package.title, [&package] {

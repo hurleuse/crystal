@@ -25,7 +25,7 @@ namespace crystal {
 
         auto glitched = false;
         std::optional<std::pair<game::Weapon, bool>> latest_alt_animations{};
-        std::map<std::string, Draft, std::less<>> drafts{};
+        std::deque<std::pair<std::string, Draft>> drafts{};
 
         void request(
             const Fate fate,
@@ -62,9 +62,9 @@ namespace crystal {
         }
 
         template<typename T>
-        [[nodiscard]] gui::menu::Bound<T> field(const gui::menu::Bound<game::Weapon> weapon, const BitField bits) {
+        [[nodiscard]] gui::menu::Bound<T> field(gui::menu::Bound<game::Weapon> weapon, const BitField bits) {
             return gui::menu::adapted<T>(
-                weapon,
+                std::move(weapon),
                 [bits](const game::Weapon edited) {
                     return static_cast<T>(bits_at(edited.data, bits));
                 },
@@ -76,7 +76,11 @@ namespace crystal {
 
         [[nodiscard]] std::vector<Option> camo_options(const game::WeaponCompleteDef& weapon) {
             const auto& table = string_table::find(weapon::camo_table.table);
-            std::vector<Option> options{{0u, std::string{gui::menu::none_label}}};
+            std::vector<Option> options{};
+            options.push_back({
+                .value = 0u,
+                .label = std::string{gui::menu::none_label},
+            });
 
             for (const auto row : string_table::rows(table)) {
                 const auto* const name = string_table::cell(table, row, weapon::camo_name_column);
@@ -85,7 +89,10 @@ namespace crystal {
                 );
 
                 if (number.value_or(0u) > 0u and weapon::accepts_camo(*weapon.weap_def, *number)) {
-                    options.emplace_back(*number, localize::label(name));
+                    options.push_back({
+                        .value = *number,
+                        .label = localize::label(name),
+                    });
                 }
             }
 
@@ -94,14 +101,17 @@ namespace crystal {
 
         [[nodiscard]] std::vector<gui::menu::Row> choice_rows(
             const std::string_view title,
-            const std::vector<Option>& options,
-            const gui::menu::Bound<std::uint32_t>& value
+            std::vector<Option> options,
+            gui::menu::Bound<std::uint32_t> value
         ) {
             if (options.size() == 1uz) {
                 return {};
             }
 
-            return {{std::string{title}, gui::menu::choice(value, options)}};
+            std::vector<gui::menu::Row> rows{};
+            rows.emplace_back(std::string{title}, gui::menu::choice(std::move(value), std::move(options)));
+
+            return rows;
         }
 
         [[nodiscard]] std::vector<gui::menu::Row> attachment_rows(
@@ -112,20 +122,33 @@ namespace crystal {
 
             for (const auto& slot : weapon::slots) {
                 const auto list = weapon::listed(weapon::definition(base), slot);
-                std::vector<Option> options{{0u, std::string{gui::menu::none_label}}};
+                std::vector<Option> options{};
+                options.push_back({
+                    .value = 0u,
+                    .label = std::string{gui::menu::none_label},
+                });
 
                 for (const auto& [number, attachment] : std::views::zip(std::views::iota(1u), list)) {
                     if (attachment != nullptr) {
-                        options.emplace_back(number, localize::label(attachment->sz_display_name));
+                        options.push_back({
+                            .value = number,
+                            .label = localize::label(attachment->sz_display_name),
+                        });
                     }
                 }
 
                 if (slot.title) {
-                    rows.append_range(choice_rows(*slot.title, options, field<std::uint32_t>(weapon, slot.bits)));
+                    rows.append_range(
+                        choice_rows(*slot.title, std::move(options), field<std::uint32_t>(weapon, slot.bits))
+                            | std::views::as_rvalue
+                    );
                 } else {
-                    for (const auto& [number, label] : options | std::views::drop(1)) {
-                        const BitField bit{slot.bits.shift + number - 1u, 1uz};
-                        rows.emplace_back(label, gui::menu::Toggle{field<bool>(weapon, bit)});
+                    for (auto& [number, label] : options | std::views::drop(1)) {
+                        const BitField bit{
+                            .shift = slot.bits.shift + number - 1u,
+                            .width = 1uz,
+                        };
+                        rows.emplace_back(std::move(label), gui::menu::Toggle{.state = field<bool>(weapon, bit)});
                     }
                 }
             }
@@ -148,7 +171,7 @@ namespace crystal {
                 std::int32_t Settings::Ammo::* const count,
                 const std::int32_t most
             ) {
-                const gui::menu::Bound<float> value{
+                gui::menu::Bound<float> value{
                     .get = [&draft, start, count] {
                         return static_cast<float>(draft.ammo.value_or(start).*count);
                     },
@@ -157,11 +180,22 @@ namespace crystal {
                         *draft.ammo.*count = static_cast<std::int32_t>(std::lround(chosen));
                     },
                 };
-                const gui::menu::Range range{0.0f, static_cast<float>(std::max(most, 1)), 1.0f};
+                const gui::menu::Range range{
+                    .min = 0.0f,
+                    .max = static_cast<float>(std::max(most, 1)),
+                    .step = 1.0f,
+                };
 
-                return gui::menu::Row{std::move(label), gui::menu::Slider{value, range}};
+                return gui::menu::Row{
+                    std::move(label),
+                    gui::menu::Slider{
+                        .value = std::move(value),
+                        .range = range,
+                    },
+                };
             };
-            std::vector<gui::menu::Row> rows{slider("Clip", &Settings::Ammo::clip, clip)};
+            std::vector<gui::menu::Row> rows{};
+            rows.push_back(slider("Clip", &Settings::Ammo::clip, clip));
 
             if (game::bg_weapon_is_dual_wield(draft.weapon)) {
                 rows.push_back(slider("Left Clip", &Settings::Ammo::left_clip, clip));
@@ -175,26 +209,43 @@ namespace crystal {
 
         [[nodiscard]] gui::menu::Page weapon_page(const game::Weapon base) {
             const auto& def = weapon::definition(base);
-            auto& draft = drafts.try_emplace(def.name, base).first->second;
+            auto found = std::ranges::find(drafts, def.name, &std::pair<std::string, Draft>::first);
+
+            if (found == drafts.end()) {
+                drafts.emplace_back(
+                    def.name,
+                    Draft{
+                        .weapon = base,
+                        .ammo = {},
+                    }
+                );
+                found = std::prev(drafts.end());
+            }
+
+            auto& draft = found->second;
             draft.weapon.fields.weapon_idx = base.fields.weapon_idx;
 
             const auto weapon = gui::menu::bound(draft.weapon);
             auto rows = attachment_rows(base, weapon);
 
-            rows.append_range(choice_rows("Camo", camo_options(def), field<std::uint32_t>(weapon, weapon::camo_bits)));
+            rows.append_range(
+                choice_rows("Camo", camo_options(def), field<std::uint32_t>(weapon, weapon::camo_bits))
+                    | std::views::as_rvalue
+            );
 
             rows.push_back(gui::menu::submenu("Ammo", [&draft] {
                 return ammo_rows(draft);
             }));
 
-            rows.emplace_back("Give", gui::menu::Action{[&draft] {
+            rows.emplace_back("Give", gui::menu::Action{.run = [&draft] {
                 request(Fate::keep, draft.weapon, draft.ammo);
             }});
 
             rows.push_back(gui::menu::marked(
                 "Pickup",
                 [&draft] {
-                    const auto pickup = settings<Settings::Weapons>()->pickup;
+                    const auto& [weapons] = settings<Settings::Weapons>();
+                    const auto& pickup = weapons.pickup;
 
                     return pickup and pickup->weapon == weapon::name(draft.weapon) and pickup->ammo == draft.ammo;
                 },
@@ -208,19 +259,25 @@ namespace crystal {
                 }
             ));
 
-            return {weapon::caption(base), std::move(rows)};
+            return {
+                .title = weapon::caption(base),
+                .rows = std::move(rows),
+            };
         }
 
         [[nodiscard]] gui::menu::Page attachments_page(const game::Weapon current) {
-            return {weapon::caption(current), attachment_rows(current, wielded(current))};
+            return {
+                .title = weapon::caption(current),
+                .rows = attachment_rows(current, wielded(current)),
+            };
         }
 
         [[nodiscard]] gui::menu::Page camo_page(const game::Weapon current) {
             const auto camo = field<std::uint32_t>(wielded(current), weapon::camo_bits);
 
             return {
-                weapon::caption(current),
-                gui::menu::marked(camo, camo_options(weapon::definition(current))),
+                .title = weapon::caption(current),
+                .rows = gui::menu::marked(camo, camo_options(weapon::definition(current))),
             };
         }
 
@@ -232,9 +289,9 @@ namespace crystal {
                 auto name = found.transform(weapon::caption);
 
                 if (name and not std::ranges::contains(rows, *name, &gui::menu::Row::label)) {
-                    const auto find = std::bind_front(weapon::registered, std::string{weapon::definition(*found).name});
+                    auto find = std::bind_front(weapon::registered, std::string{weapon::definition(*found).name});
 
-                    rows.push_back(gui::menu::submenu(std::move(*name), find, weapon_page, weapon::missing));
+                    rows.push_back(gui::menu::submenu(std::move(*name), std::move(find), weapon_page, weapon::missing));
                 }
             }
 
@@ -255,29 +312,29 @@ namespace crystal {
             return reflect::map_fields<Settings::AltGlitch>([]<std::meta::info Member> -> gui::menu::Row {
                 using Value = [: std::meta::type_of(Member) :];
 
-                const auto stored = gui::menu::bound<Value>(stored_settings(), [](auto& root) -> auto& {
+                auto stored = gui::menu::bound<Value>(stored_settings(), [](auto& root) -> auto& {
                     return root.weapons.alt_glitch.[: Member :];
                 });
-                const gui::menu::Bound<Value> value{
-                    .get = stored.get,
-                    .set = [stored](const Value& chosen) {
-                        stored.set(chosen);
+                gui::menu::Bound<Value> value{
+                    .get = std::move(stored.get),
+                    .set = [set = std::move(stored.set)](Value chosen) {
+                        set(std::move(chosen));
                         weapon::rebuild_view_model();
                     },
                 };
 
                 if constexpr (std::same_as<Value, bool>) {
-                    return {gui::menu::caption<Member>(), gui::menu::Toggle{value}};
+                    return {gui::menu::caption<Member>(), gui::menu::Toggle{.state = std::move(value)}};
                 } else {
                     return {
                         gui::menu::caption<Member>(),
                         gui::menu::Readout{
-                            .shown = [value] {
-                                return value.get().value_or(std::string{gui::menu::none_label});
+                            .shown = [get = std::move(value.get)] {
+                                return get().value_or(std::string{gui::menu::none_label});
                             },
-                            .action = {[value] {
+                            .action = {.run = [set = std::move(value.set)] {
                                 const auto held = weapon::held();
-                                held ? value.set(weapon::variant(*held)) : menu::toast(weapon::missing);
+                                held ? set(weapon::variant(*held)) : menu::toast(weapon::missing);
                             }},
                         },
                     };
@@ -303,7 +360,13 @@ namespace crystal {
 
                     const auto& [glitch] = settings<Settings::AltGlitch>();
 
-                    if (not glitched or glitch.weapon != weapon::variant(weapon)) {
+                    if (not glitched or not glitch.weapon) {
+                        return;
+                    }
+
+                    std::array<char, 1024uz> buffer{};
+
+                    if (*glitch.weapon != weapon::variant_into(weapon, buffer)) {
                         return;
                     }
 
@@ -322,9 +385,17 @@ namespace crystal {
                 // The engine refills the alt mode set only for some weapons; the stock glitch shows whichever did
                 // last, with the hand it was built for.
                 static void cg_create_weapon_view_model_x_anim_defs_alt_mode(const game::Weapon weapon) {
-                    if (settings<Settings::AltGlitch>()->weapon != weapon::variant(weapon)) {
-                        latest_alt_animations = alt_source(weapon);
+                    const auto& [glitch] = settings<Settings::AltGlitch>();
+
+                    if (glitch.weapon) {
+                        std::array<char, 1024uz> buffer{};
+
+                        if (*glitch.weapon == weapon::variant_into(weapon, buffer)) {
+                            return;
+                        }
                     }
+
+                    latest_alt_animations = alt_source(weapon);
                 }
             };
 
@@ -473,21 +544,25 @@ namespace crystal {
 
             struct Menu {
                 static std::vector<gui::menu::Row> weapons() {
-                    return {
-                        {"Take Weapon", gui::menu::Action{[] {
-                            request(Fate::take);
-                        }}},
-                        {"Drop Weapon", gui::menu::Action{[] {
-                            request(Fate::drop);
-                        }}},
-                        gui::menu::submenu("Weapon List", list_rows),
-                        gui::menu::submenu("Attachments", weapon::held, attachments_page, weapon::missing),
-                        gui::menu::submenu("Camo", weapon::held, camo_page, weapon::missing),
-                        gui::menu::submenu("Settings", weapon::held, weapon_handling::page, weapon::missing),
-                        setting_row<^^Settings::Weapons::all>(),
-                        setting_row<^^Settings::Weapons::equipment_animations>(),
-                        gui::menu::submenu("Weapon Editor", weapon_editor::rows),
-                    };
+                    std::vector<gui::menu::Row> rows{};
+                    rows.reserve(9uz);
+                    rows.emplace_back("Take Weapon", gui::menu::Action{.run = [] {
+                        request(Fate::take);
+                    }});
+                    rows.emplace_back("Drop Weapon", gui::menu::Action{.run = [] {
+                        request(Fate::drop);
+                    }});
+                    rows.push_back(gui::menu::submenu("Weapon List", list_rows));
+                    rows.push_back(gui::menu::submenu("Attachments", weapon::held, attachments_page, weapon::missing));
+                    rows.push_back(gui::menu::submenu("Camo", weapon::held, camo_page, weapon::missing));
+                    rows.push_back(
+                        gui::menu::submenu("Settings", weapon::held, weapon_handling::page, weapon::missing)
+                    );
+                    rows.push_back(setting_row<^^Settings::Weapons::all>());
+                    rows.push_back(setting_row<^^Settings::Weapons::equipment_animations>());
+                    rows.push_back(gui::menu::submenu("Weapon Editor", weapon_editor::rows));
+
+                    return rows;
                 }
             };
         };

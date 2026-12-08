@@ -136,11 +136,18 @@ namespace crystal {
                 .transform([](const game::ScriptFile* const script) -> const Loaded& {
                     const auto [code, stack] = unpacked(*script);
 
-                    return loaded_scripts.emplace_back(
-                        token_name(script->name),
-                        std::span{code.data, code.size},
-                        context().disassembler().disassemble(code.data, code.size, stack.data(), stack.size())
-                    );
+                    loaded_scripts.push_back({
+                        .name = token_name(script->name),
+                        .code = std::span{code.data, code.size},
+                        .assembly = context().disassembler().disassemble(
+                            code.data,
+                            code.size,
+                            stack.data(),
+                            stack.size()
+                        ),
+                    });
+
+                    return loaded_scripts.back();
                 });
         }
 
@@ -202,13 +209,13 @@ namespace crystal {
             std::vector<std::string> trace{};
 
             for (const auto& frame : std::span{vm.function_frame_start, vm.function_frame} | std::views::reverse) {
-                const auto caller = site_before(frame.fs.pos);
+                auto caller = site_before(frame.fs.pos);
 
                 if (not caller or not caller->calls) {
                     break;
                 }
 
-                trace.push_back(caller->location);
+                trace.push_back(std::move(caller->location));
             }
 
             const auto passed = vm.outparamcount != 0 ? formatted(" ({})", parameters) : std::string{};
@@ -216,7 +223,7 @@ namespace crystal {
             report("script error", game::scr_function_stack.get()->pos, passed, trace);
         }
 
-        [[nodiscard]] game::ScriptFile* compile(const char* const asset, const std::string& source) {
+        [[nodiscard]] game::ScriptFile* compile(const char* const asset, std::string source) {
             static game::ScriptFile file{};
             static std::string failure{};
 
@@ -241,14 +248,18 @@ namespace crystal {
                     const auto stem = narrow(script.stem().native());
 
                     for (const auto& function : assembly->functions) {
-                        gsc::functions.insert_or_assign(
+                        gsc::register_function(
                             formatted("{}::{}", stem, function->name),
                             static_cast<std::int32_t>(memory::Address{placed + function->index} - program)
                         );
                     }
                 }
 
-                loaded_scripts.emplace_back(source, std::span{placed, bytecode.size}, std::move(assembly));
+                loaded_scripts.push_back({
+                    .name = std::move(source),
+                    .code = std::span{placed, bytecode.size},
+                    .assembly = std::move(assembly),
+                });
 
                 file = {
                     .name = asset,
@@ -342,8 +353,8 @@ namespace crystal {
 
             struct Assets {
                 static std::optional<game::XAssetHeader> scriptfile(const char* const asset) {
-                    return source_of(asset).transform([asset](const std::string& source) {
-                        return game::XAssetHeader{.scriptfile = compile(asset, source)};
+                    return source_of(asset).transform([asset](std::string source) {
+                        return game::XAssetHeader{.scriptfile = compile(asset, std::move(source))};
                     });
                 }
             };

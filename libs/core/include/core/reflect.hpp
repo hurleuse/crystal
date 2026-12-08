@@ -163,7 +163,7 @@ namespace crystal::reflect {
         for (const auto step : steps) {
             const auto inner = std::meta::is_type(step) ? step : std::meta::type_of(step);
 
-            for (auto path : paths_between(std::meta::remove_cv(inner), part)) {
+            for (auto& path : paths_between(std::meta::remove_cv(inner), part)) {
                 path.insert(path.begin(), step);
                 found.push_back(std::move(path));
             }
@@ -197,8 +197,13 @@ template<crystal::reflect::Enumeration E>
     requires (not std::same_as<E, std::byte>)
 struct std::formatter<E> : std::formatter<std::string_view> {
     std::format_context::iterator format(const E value, std::format_context& context) const {
-        const auto number = crystal::decimal(std::to_underlying(value));
+        if (const auto name = crystal::reflect::enum_name(value)) {
+            return std::formatter<std::string_view>::format(*name, context);
+        }
 
-        return std::formatter<std::string_view>::format(crystal::reflect::enum_name(value).value_or(number), context);
+        std::array<char, std::numeric_limits<std::underlying_type_t<E>>::digits10 + 2> digits{};
+        const auto [end, _] = std::to_chars(digits.data(), digits.data() + digits.size(), std::to_underlying(value));
+
+        return std::formatter<std::string_view>::format({digits.data(), end}, context);
     }
 };

@@ -6,6 +6,16 @@ namespace crystal::gui::menu {
     struct Bound {
         std::function<T()> get;
         std::function<void(T)> set;
+        std::function<void(std::function_ref<void(const T&)>)> visit{};
+
+        void read(const std::function_ref<void(const T&)> use) const {
+            if (visit) {
+                visit(use);
+            } else {
+                const auto value = get();
+                use(value);
+            }
+        }
     };
 
     template<typename T>
@@ -14,20 +24,23 @@ namespace crystal::gui::menu {
             .get = [&variable] {
                 return variable;
             },
-            .set = [&variable](const T& value) {
-                variable = value;
+            .set = [&variable](T value) {
+                variable = std::move(value);
+            },
+            .visit = [&variable](const std::function_ref<void(const T&)> use) {
+                use(variable);
             },
         };
     }
 
     template<typename To, typename From, typename View, typename Update>
-    [[nodiscard]] Bound<To> adapted(const Bound<From> source, View view, Update update) {
+    [[nodiscard]] Bound<To> adapted(Bound<From> source, View view, Update update) {
         return {
-            .get = [source, view = std::move(view)] {
-                return std::invoke(view, source.get());
+            .get = [get = source.get, view = std::move(view)] {
+                return std::invoke(view, get());
             },
-            .set = [source, update = std::move(update)](const To& value) {
-                source.set(std::invoke(update, source.get(), value));
+            .set = [get = std::move(source.get), set = std::move(source.set), update = std::move(update)](To value) {
+                set(std::invoke(update, get(), std::move(value)));
             },
         };
     }

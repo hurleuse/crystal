@@ -470,10 +470,13 @@ namespace crystal::game {
     inline constexpr Call aim_assist_update_screen_targets_add{0x140178C84, aim_assist_add_to_target_list};
     inline constexpr Symbol<AimAssistGlobals> aim_assist_globals{0x140C82410};
     inline constexpr Call bg_aim_assist_apply_auto_melee_best_target{0x140178F3F, aim_assist_get_best_target};
-    inline constexpr Span bg_aim_assist_apply_auto_melee_extended_range{Address{0x140178F21}, Address{0x140178F2F}};
+    inline constexpr Span bg_aim_assist_apply_auto_melee_extended_range{
+        .begin = Address{0x140178F21},
+        .end = Address{0x140178F2F},
+    };
     inline constexpr Mid<PmFlags, const AimAssistSharedPlayerState*> bg_aim_assist_apply_auto_melee_charge_stance{
-        0x140178F81,
-        {&Registers::rcx, &Registers::rsi},
+        .address = 0x140178F81,
+        .operands = {&Registers::rcx, &Registers::rsi},
     };
 
     inline constexpr Symbol<void(const float*, float*, float*, float*)> angle_vectors{0x14052CB60};
@@ -486,7 +489,10 @@ namespace crystal::game {
     inline constexpr Symbol<void(WeaponMovementState*, float*, float*, std::int32_t)>
         bg_calculate_weapon_movement{0x14028D960};
     inline constexpr Symbol<void(WeaponMovementState*)> bg_calculate_weapon_movement_sway{0x14028EB50};
-    inline constexpr Mid<Contents> bg_check_prone_valid_mask{0x14025BBBE, {&Registers::r14}};
+    inline constexpr Mid<Contents> bg_check_prone_valid_mask{
+        .address = 0x14025BBBE,
+        .operands = {&Registers::r14},
+    };
     inline constexpr Symbol<void(const Trajectory*, std::int32_t, float*)> bg_evaluate_trajectory{0x14025C950};
     inline constexpr Symbol<Weapon(const char*)> bg_find_weapon_for_name{0x14027D1D0};
     inline constexpr Symbol<std::int32_t(const PlayerState*, Weapon, bool, PlayerHandIndex)>
@@ -538,15 +544,21 @@ namespace crystal::game {
     inline constexpr Symbol<const float> pm_back_speed_scale{0x1407B4490};
     inline constexpr Symbol<void(Pmove*, Weapon, bool, bool, std::uint32_t*)> pm_begin_weapon_change{0x140272CD0};
     inline constexpr Mid<bool, const Pmove*> pm_begin_weapon_change_instant{
-        0x140272FF9,
-        {&Registers::r14, memory::Operand{&Registers::rsp, 0xA0}},
+        .address = 0x140272FF9,
+        .operands = {&Registers::r14, memory::Operand{&Registers::rsp, 0xA0}},
     };
-    inline constexpr Mid<Trace> pm_check_duck_stand_trace{0x140263C79, {memory::Operand{&Registers::rbp, -0x30}}};
+    inline constexpr Mid<Trace> pm_check_duck_stand_trace{
+        .address = 0x140263C79,
+        .operands = {memory::Operand{&Registers::rbp, -0x30}},
+    };
     inline constexpr Symbol<float(Pmove*, Usercmd*)> pm_cmd_scale_walk{0x1402648C0};
     inline constexpr Symbol<void(PlayerState*, Pml*)> pm_crash_land{0x140264E30};
     inline constexpr Symbol<std::int32_t(const PlayerState*, std::int32_t)> pm_get_sprint_left{0x140265EC0};
     inline constexpr Symbol<void(Pmove*, Pml*)> pm_ground_trace{0x140265FC0};
-    inline constexpr Span pm_ladder_move_pitch_scale{Address{0x1402669D7}, Address{0x1402669DC}};
+    inline constexpr Span pm_ladder_move_pitch_scale{
+        .begin = Address{0x1402669D7},
+        .end = Address{0x1402669DC},
+    };
     inline constexpr Symbol<void(PlayerState*)> pm_melee_charge_clear{0x1402674B0};
     inline constexpr Symbol<void(Pmove*, Pml*)> pm_melee_charge_start{0x1402674D0};
     inline constexpr Symbol<void(Pmove*, Pml*)> pm_melee_charge_update{0x1402675E0};
@@ -587,10 +599,13 @@ namespace crystal::game {
     inline constexpr Call pm_weapon_melee_init_fire{0x14027971F, pm_add_event};
     inline constexpr Symbol<bool(Pmove*)> pm_weapon_melee_use_charge_anim{0x1402799C0};
     inline constexpr Symbol<void(Pmove*)> pm_weapon_off_hand_prepare{0x14027A500};
-    inline constexpr Span pm_weapon_process_state_melee_miss_anim{Address{0x140275968}, Address{0x14027596D}};
+    inline constexpr Span pm_weapon_process_state_melee_miss_anim{
+        .begin = Address{0x140275968},
+        .end = Address{0x14027596D},
+    };
     inline constexpr Mid<PlayerState*, PlayerHandIndex> pm_weapon_process_state_melee_result{
-        0x1402758DE,
-        {&Registers::rbx, &Registers::rbp},
+        .address = 0x1402758DE,
+        .operands = {&Registers::rbx, &Registers::rbp},
     };
     inline constexpr Symbol<void(PlayerState*, Weapon, bool, std::int32_t, PlayerHandIndex)>
         pm_weapon_use_ammo{0x14027CE30};
@@ -626,9 +641,18 @@ namespace crystal::game {
     inline constexpr Symbol<Cgs> cgs{0x1419CAE80};
     inline constexpr Symbol<Centity> cg_entities{0x1419D3650};
     inline constexpr std::array action_slot_usage_allowed_weapon_state_checks{
-        Span{Address{0x1402E9B2D}, Address{0x1402E9B4B}},
-        Span{Address{0x1402E9B65}, Address{0x1402E9B7C}},
-        Span{Address{0x1402E9BBF}, Address{0x1402E9BCD}},
+        Span{
+            .begin = Address{0x1402E9B2D},
+            .end = Address{0x1402E9B4B},
+        },
+        Span{
+            .begin = Address{0x1402E9B65},
+            .end = Address{0x1402E9B7C},
+        },
+        Span{
+            .begin = Address{0x1402E9BBF},
+            .end = Address{0x1402E9BCD},
+        },
     };
     inline constexpr Symbol<
         bool(LocalClientNum, BulletFireParams*, const WeaponDef*, const Centity*, BulletTraceResults*, std::int32_t)
@@ -637,8 +661,8 @@ namespace crystal::game {
     inline constexpr Symbol<void(LocalClientNum, Weapon, ClientPlayerWeaponInfo*)>
         cg_create_weapon_view_model_x_anim_defs{0x1402EC860};
     inline constexpr Mid<Weapon> cg_create_weapon_view_model_x_anim_defs_alt_mode{
-        0x1402ECA72,
-        {&Registers::rbx},
+        .address = 0x1402ECA72,
+        .operands = {&Registers::rbx},
     };
     inline constexpr Symbol<std::int32_t(LocalClientNum, std::int32_t, ScrString, float*)>
         cg_get_entity_world_tag_position{0x1402A9A60};
@@ -694,7 +718,10 @@ namespace crystal::game {
     inline constexpr Symbol<ClientConnection> clc{0x141E09190};
     inline constexpr Symbol<ClientStatic> cls{0x141E6A7A0};
     inline constexpr Symbol<void()> scr_update_screen{0x140312EA0};
-    inline constexpr Span scr_update_screen_frontend_throttle{Address{0x140312EBF}, Address{0x140312EEE}};
+    inline constexpr Span scr_update_screen_frontend_throttle{
+        .begin = Address{0x140312EBF},
+        .end = Address{0x140312EEE},
+    };
 
     inline constexpr auto bind_command_count = 101uz;
     inline constexpr Symbol<const std::array<const char*, bind_command_count>> bind_commands{0x1409252E0};
@@ -790,6 +817,8 @@ namespace crystal::game {
     inline constexpr Symbol<std::int32_t> dx_target_window_index{0x148023EEC};
     inline constexpr Symbol<GfxWindowTarget> dx_windows{0x148023EF8};
 
+    inline constexpr std::size_t dvar_pool_size = 4352uz;
+    inline constexpr Symbol<Dvar> dvar_pool{0x147835260};
     inline constexpr Symbol<const Dvar*(const char*)> dvar_find_var{0x1405355C0};
     inline constexpr Symbol<Dvar*(const char*)> dvar_find_malleable_var{0x1405354D0};
     inline constexpr Symbol<void(void (*)(const Dvar*, void*), void*)> dvar_for_each{0x1405355D0};
@@ -840,7 +869,10 @@ namespace crystal::game {
     inline constexpr Symbol<
         bool(BulletFireParams*, Weapon, bool, Gentity*, BulletTraceResults*, std::int32_t)
     > bullet_trace{0x1403BE260};
-    inline constexpr Span fire_weapon_melee_miss{Address{0x14041F869}, Address{0x14041F885}};
+    inline constexpr Span fire_weapon_melee_miss{
+        .begin = Address{0x14041F869},
+        .end = Address{0x14041F885},
+    };
     inline constexpr Call fire_weapon_melee_range{0x14041F535, bg_get_melee_range};
     inline constexpr Call fire_weapon_melee_width{0x14041F547, bg_get_melee_width};
     inline constexpr Call fire_weapon_melee_height{0x14041F558, bg_get_melee_height};
@@ -931,7 +963,10 @@ namespace crystal::game {
     inline constexpr Symbol<void()> r_release_device_lock{0x14063FB30};
     inline constexpr Symbol<std::int32_t> r_remote_screen_update_nesting{0x14801C194};
     inline constexpr Symbol<void(std::int32_t, std::int32_t)> r_shutdown{0x140634280};
-    inline constexpr Mid<std::int32_t> r_shutdown_apex{0x14063429F, {&Registers::rdi}};
+    inline constexpr Mid<std::int32_t> r_shutdown_apex{
+        .address = 0x14063429F,
+        .operands = {&Registers::rdi},
+    };
     inline constexpr Symbol<std::array<ApexCoreInstanceSlot, 32>> apex_core_instances{0x140D8B270};
     inline constexpr Symbol<std::int32_t> apex_core_active_count{0x140D8B870};
     inline constexpr Symbol<std::uint32_t> apex_core_active_mask{0x140D8B878};
@@ -942,8 +977,14 @@ namespace crystal::game {
     inline constexpr Symbol<void()> rb_swap_buffers{0x140677C60};
     inline constexpr Call rb_remote_screen_update_screen{0x140676CE5, scr_update_screen};
     inline constexpr Call rb_remote_screen_update_wake_stream{0x140676CEF, db_wake_stream};
-    inline constexpr Span rb_process_shader_uploads_query_wait{Address{0x140695E2D}, Address{0x140695F50}};
-    inline constexpr Span image_copy_upload_gpu_fence{Address{0x14062EF45}, Address{0x14062EFE7}};
+    inline constexpr Span rb_process_shader_uploads_query_wait{
+        .begin = Address{0x140695E2D},
+        .end = Address{0x140695F50},
+    };
+    inline constexpr Span image_copy_upload_gpu_fence{
+        .begin = Address{0x14062EF45},
+        .end = Address{0x14062EFE7},
+    };
 
     inline constexpr Symbol<void()> gscr_post_load_scripts{0x1404096B0};
     inline constexpr Symbol<void()> scr_load_game_type{0x140413420};
@@ -973,15 +1014,24 @@ namespace crystal::game {
     inline constexpr Symbol<void()> scr_add_undefined{0x14047BC10};
     inline constexpr Symbol<void(const float*)> scr_add_vector{0x14047BCE0};
     inline constexpr Mid<const Gentity*, const char*> scr_construct_message_string_entity_name{
-        0x1404130CB,
-        {&Registers::rbx, &Registers::rdx},
+        .address = 0x1404130CB,
+        .operands = {&Registers::rbx, &Registers::rdx},
     };
     inline constexpr Symbol<ScrVariableType(std::uint32_t)> get_object_type{0x140477520};
     inline constexpr Symbol<void(std::uint64_t)> large_local_reset_to_mark{0x14052DFA0};
     inline constexpr std::array scr_link_failures{
-        Mid<const char*>{0x140471AA3, {&Registers::rcx}},
-        Mid<const char*>{0x140471AF3, {&Registers::rcx}},
-        Mid<const char*>{0x140471C38, {&Registers::rdi}},
+        Mid<const char*>{
+            .address = 0x140471AA3,
+            .operands = {&Registers::rcx},
+        },
+        Mid<const char*>{
+            .address = 0x140471AF3,
+            .operands = {&Registers::rcx},
+        },
+        Mid<const char*>{
+            .address = 0x140471C38,
+            .operands = {&Registers::rdi},
+        },
     };
     inline constexpr Symbol<const FunctionStack> scr_function_stack{0x144EBC788};
     inline constexpr Symbol<const ScrVmPub> scr_vm_pub{0x144EB0010};
@@ -1041,7 +1091,10 @@ namespace crystal::game {
     inline constexpr Symbol<void(std::int32_t, bool)> gamer_profile_set_using_elite_clan_tag{0x140318840};
     inline constexpr Symbol<void(std::int32_t)> gamer_profile_update_profile_and_save_if_needed{0x1403188D0};
     inline constexpr Symbol<void()> gamer_profile_update_system_dvars{0x140319390};
-    inline constexpr Span gamer_profile_safe_area_copy{Address{0x1403193F8}, Address{0x14031943E}};
+    inline constexpr Span gamer_profile_safe_area_copy{
+        .begin = Address{0x1403193F8},
+        .end = Address{0x14031943E},
+    };
 
     inline constexpr Symbol<const char*(std::int32_t)> live_get_local_client_name{0x1405464A0};
     inline constexpr Symbol<std::int32_t(std::int32_t)> live_get_prestige_mp{0x140453B70};

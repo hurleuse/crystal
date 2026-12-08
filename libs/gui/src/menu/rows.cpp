@@ -16,9 +16,14 @@ namespace crystal::gui::menu {
     Row submenu(std::string title, std::function<std::vector<Row>()> rows) {
         return {
             title,
-            Submenu{[title, rows = std::move(rows)] {
-                return Page{title, rows()};
-            }},
+            Submenu{
+                .open = [title = std::move(title), rows = std::move(rows)] {
+                    return Page{
+                        .title = title,
+                        .rows = rows(),
+                    };
+                }
+            },
         };
     }
 
@@ -29,13 +34,13 @@ namespace crystal::gui::menu {
                 .shown = [chosen = std::move(chosen)] {
                     return std::string{chosen() ? "Selected" : ""};
                 },
-                .action = {std::move(pick)},
+                .action = {.run = std::move(pick)},
             },
         };
     }
 
     std::vector<Row> prefix_tree(
-        const std::vector<std::string>& names,
+        const std::span<const std::string> names,
         const std::function<void(const std::string&)>& pick,
         const std::size_t words
     ) {
@@ -50,14 +55,16 @@ namespace crystal::gui::menu {
         }
 
         return stems
-            | std::views::transform([&](const auto& entry) -> Row {
-                const auto& [shared, members] = entry;
+            | std::views::transform([&](auto& entry) -> Row {
+                auto& [shared, members] = entry;
 
                 if (members.size() == 1uz) {
-                    return {members.front(), Action{std::bind_front(pick, members.front())}};
+                    return {members.front(), Action{.run = std::bind_front(pick, std::move(members.front()))}};
                 }
 
-                return submenu(formatted("{} ({})", shared, members.size()), [pick, members, words] {
+                auto title = formatted("{} ({})", shared, members.size());
+
+                return submenu(std::move(title), [pick, members = std::move(members), words] {
                     return prefix_tree(members, pick, words + 1uz);
                 });
             })

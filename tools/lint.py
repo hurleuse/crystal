@@ -384,6 +384,39 @@ def crash_only(source):
 
 
 @rule(
+    "node-containers",
+    "Prefer flat, fixed-capacity or directly indexed storage over node-based containers (std::unordered_*, std::list, std::forward_list, std::multimap, std::multiset).",
+    bad=(
+        "std::unordered_map<int, int> table{};",
+        "std::unordered_set<int> seen{};",
+        "std::unordered_multimap<int, int> table{};",
+        "std::list<int> items{};",
+        "std::forward_list<int> items{};",
+        "std::multimap<int, int> table{};",
+        "std::pmr::list<int> items{};",
+    ),
+    good=("std::array<int, 16> table{};", "std::inplace_vector<int, 16> items{};", "std::vector<int> values{};", "std::map<std::string, int, std::less<>> config{};"),
+)
+def node_containers(source):
+    for index, text in enumerate(source.code):
+        if found := re.search(r"\bstd::(?:pmr::)?(?:unordered_(?:multi)?(?:map|set)|multi(?:map|set)|(?:forward_)?list)\b", text):
+            yield index + 1, f"{found.group(0)} allocates per node: use flat, fixed-capacity or directly indexed storage"
+
+
+@rule(
+    "raw-mutex",
+    "Synchronization primitives live in libs/core: elsewhere keep state single-threaded, cross threads with scheduler::Queue, Mailbox, config::Live or std::atomic, or wrap genuinely shared mutable state coarsely in Guarded<T>.",
+    bad=("std::mutex mutex{};", "std::shared_mutex lock{};", "std::shared_timed_mutex lock{};", "std::recursive_mutex guard{};"),
+    good=("Guarded<State> shared{};", "std::atomic<bool> ready{false};", "const std::scoped_lock _{keys::bindings_lock};"),
+)
+def raw_mutex(source):
+    if not source.path.startswith("libs/core/"):
+        for index, text in enumerate(source.code):
+            if found := re.search(r"\bstd::(?:(?:shared|recursive)_)?(?:timed_)?mutex\b", text):
+                yield index + 1, f"do not add {found.group(0)} outside libs/core: own state on one thread, use scheduler::Queue/Mailbox/atomic, or wrap shared state in Guarded<T>"
+
+
+@rule(
     "pack-tests",
     "Test one value against several with one_of(value, candidates...) and flags with any_set, not chains of ==.",
     bad=("if (state == ready || state == firing) {\n}", "if (a.kind == Kind::one or a.kind == Kind::two) {\n}"),
@@ -727,6 +760,8 @@ def self_test():
         failures.append("mod-layers: the settings included a component and it passed")
     if any(found.rule == "mod-layers" for found in cpp_findings("games/sample/src/components/sample.cpp", '#include "settings.hpp"\n')):
         failures.append("mod-layers: a component may include the settings")
+    if any(found.rule == "raw-mutex" for found in cpp_findings("libs/core/include/core/sample.hpp", "std::mutex mutex{};\n")):
+        failures.append("raw-mutex: libs/core may implement primitives with std::mutex")
 
     return failures
 

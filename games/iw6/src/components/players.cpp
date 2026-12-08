@@ -24,8 +24,16 @@ namespace crystal {
         constexpr auto scenery_mask = 0x80A831;
         constexpr auto name_limit = sizeof(game::ClientState::name) - 1uz;
         constexpr auto clan_tag_limit = sizeof(game::ClientInfo::elite_clan_tag_text) - 1uz;
-        constexpr gui::menu::Range ranks{0.0f, 59.0f, 1.0f};
-        constexpr gui::menu::Range prestiges{0.0f, 10.0f, 1.0f};
+        constexpr gui::menu::Range ranks{
+            .min = 0.0f,
+            .max = 59.0f,
+            .step = 1.0f,
+        };
+        constexpr gui::menu::Range prestiges{
+            .min = 0.0f,
+            .max = 10.0f,
+            .step = 1.0f,
+        };
 
         [[nodiscard]] bool is_local_human(const std::size_t client) {
             if (client >= game::max_clients) {
@@ -66,8 +74,8 @@ namespace crystal {
                 game::gamer_profile_set_clan_name(keys::local_client, tag.c_str());
                 game::gamer_profile_update_profile_and_save_if_needed(keys::local_client);
 
-                if (const std::string stored = game::gamer_profile_get_clan_name(keys::local_client); stored != tag) {
-                    player::order(client, [stored](game::Gentity& player) {
+                if (std::string stored = game::gamer_profile_get_clan_name(keys::local_client); stored != tag) {
+                    player::order(client, [stored = std::move(stored)](game::Gentity& player) {
                         apply_clan_tag(player.client->sess.cs, stored);
                     });
                 }
@@ -150,18 +158,29 @@ namespace crystal {
         }
 
         void save(game::Gentity& player) {
-            const auto record = recorded(*player.client);
+            auto record = recorded(*player.client);
+            auto message = formatted("Saved {}", record.name);
 
             save_on_map([&](Settings::Map& map) {
-                map.players[player::number(player)] = record;
+                map.players[player::number(player)] = std::move(record);
             });
 
-            menu::toast(formatted("Saved {}", record.name));
+            menu::toast(std::move(message));
         }
 
         auto aims = std::to_array<Aim>({
-            {"Teleport To", teleport, feet, Target::crosshair},
-            {"Look At", face, eyes, Target::crosshair},
+            {
+                .label = "Teleport To",
+                .effect = teleport,
+                .self = feet,
+                .target = Target::crosshair,
+            },
+            {
+                .label = "Look At",
+                .effect = face,
+                .self = eyes,
+                .target = Target::crosshair,
+            },
         });
 
         template<typename Shown, typename T, typename Sync = void (*)(const T&)>
@@ -233,30 +252,49 @@ namespace crystal {
                 );
             }
 
-            rows.append_range(std::to_array<gui::menu::Row>({
-                {"Kill", gui::menu::Action{player::ordered(client, [](game::Gentity& player) {
-                    game::player_cmd_suicide(game::ScrEntref{static_cast<std::uint16_t>(player.s.number), 0});
-                })}},
-                {"Kick", gui::menu::Action{player::ordered(client, [](game::Gentity& player) {
+            rows.emplace_back(
+                "Kill",
+                gui::menu::Action{.run = player::ordered(client, [](game::Gentity& player) {
+                    game::player_cmd_suicide(game::ScrEntref{
+                        .number = static_cast<std::uint16_t>(player.s.number),
+                        .class_number = 0,
+                    });
+                })}
+            );
+            rows.emplace_back(
+                "Kick",
+                gui::menu::Action{.run = player::ordered(client, [](game::Gentity& player) {
                     game::sv_kick_client_num(player.s.number, "EXE_PLAYERKICKED");
-                })}},
-                {"Rename", gui::menu::Text{edited<std::string>(client, shown, &Settings::Player::name), name_limit}},
-                {"Clan Tag", gui::menu::Text{edited_clan_tag(client, shown), clan_tag_limit}},
-                {
-                    "Rank",
-                    gui::menu::Slider{
-                        edited<float>(client, shown, &Settings::Player::rank, player_data::sync_rank),
-                        ranks,
-                    },
-                },
-                {
-                    "Prestige",
-                    gui::menu::Slider{
-                        edited<float>(client, shown, &Settings::Player::prestige, player_data::sync_prestige),
-                        prestiges,
-                    },
-                },
-            }));
+                })}
+            );
+            rows.emplace_back(
+                "Rename",
+                gui::menu::Text{
+                    .value = edited<std::string>(client, shown, &Settings::Player::name),
+                    .limit = name_limit,
+                }
+            );
+            rows.emplace_back(
+                "Clan Tag",
+                gui::menu::Text{
+                    .value = edited_clan_tag(client, shown),
+                    .limit = clan_tag_limit,
+                }
+            );
+            rows.emplace_back(
+                "Rank",
+                gui::menu::Slider{
+                    .value = edited<float>(client, shown, &Settings::Player::rank, player_data::sync_rank),
+                    .range = ranks,
+                }
+            );
+            rows.emplace_back(
+                "Prestige",
+                gui::menu::Slider{
+                    .value = edited<float>(client, shown, &Settings::Player::prestige, player_data::sync_prestige),
+                    .range = prestiges,
+                }
+            );
 
             if (shown->team) {
                 rows.emplace_back("Team", gui::menu::choice<Settings::Team>({

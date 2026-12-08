@@ -33,7 +33,10 @@ namespace crystal::level {
     [[nodiscard]] inline std::vector<Named> maps() {
         return playable_maps()
             | std::views::transform([](const game::MapInfo& map) {
-                return Named{map.map_load_name, std::string{localize::text(map.map_name)}};
+                return Named{
+                    .id = map.map_load_name,
+                    .label = std::string{localize::text(map.map_name)},
+                };
             })
             | std::ranges::to<std::vector>();
     }
@@ -49,7 +52,10 @@ namespace crystal::level {
 
         for (const auto& [index, type] : types | std::views::enumerate) {
             if (has_bit(supported, static_cast<std::size_t>(index))) {
-                named.emplace_back(type.game_type, std::string{localize::text(type.game_type_name)});
+                named.push_back({
+                    .id = type.game_type,
+                    .label = std::string{localize::text(type.game_type_name)},
+                });
             }
         }
 

@@ -7,10 +7,21 @@ namespace crystal {
 
         void hold(const command::Console call, const std::size_t first, const std::size_t count) {
             const auto words = call.args.subspan(1uz);
-            auto values = words | std::views::transform(from_decimal<float>) | std::ranges::to<std::vector>();
 
-            if (std::ranges::contains(values, std::optional<float>{}) or not one_of(values.size(), 0uz, count)) {
+            if (not one_of(words.size(), 0uz, count)) {
                 return log::warn("usage: {} [{} values]", call.args.front(), count);
+            }
+
+            std::inplace_vector<std::optional<float>, 2uz> values{};
+
+            for (const auto* const word : words) {
+                const auto parsed = from_decimal<float>(word);
+
+                if (not parsed) {
+                    return log::warn("usage: {} [{} values]", call.args.front(), count);
+                }
+
+                values.push_back(parsed);
             }
 
             values.resize(count);
