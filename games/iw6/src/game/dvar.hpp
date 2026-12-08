@@ -30,11 +30,27 @@ namespace crystal::dvar {
         std::string value;
         std::string reset;
         std::string domain;
+        std::string help;
     };
 
     using Patch = std::move_only_function<void(Type, Flags&, game::DvarValue&, game::DvarLimits&) const>;
 
     inline std::vector<std::pair<std::string_view, Patch>> overrides{};
+    inline Guarded<std::map<const game::Dvar*, std::string>> descriptions{};
+
+    inline void record_description(const game::Dvar* const dvar, const std::string_view text) {
+        descriptions.with([dvar, text](std::map<const game::Dvar*, std::string>& table) {
+            table.insert_or_assign(dvar, std::string{text});
+        });
+    }
+
+    [[nodiscard]] inline std::string help(const game::Dvar& dvar) {
+        return descriptions.with([&dvar](const std::map<const game::Dvar*, std::string>& table) {
+            const auto found = table.find(&dvar);
+
+            return found != table.end() ? found->second : std::string{};
+        });
+    }
 
     [[nodiscard]] inline const game::Dvar& at(const char* const name) {
         return *checked<NonNull>(game::dvar_find_var, name);
@@ -53,12 +69,24 @@ namespace crystal::dvar {
         return found;
     }
 
-    template<typename T>
-    [[nodiscard]] std::string range_text(const game::DvarRange<T>& range) {
+    [[nodiscard]] inline std::string vector_domain_text(const int components, const game::DvarRange<float>& range) {
         const auto& [min, max] = range;
-        const auto unbounded = min <= std::numeric_limits<T>::lowest() and max >= std::numeric_limits<T>::max();
+        const auto min_open = min <= std::numeric_limits<float>::lowest();
+        const auto max_open = max >= std::numeric_limits<float>::max();
 
-        return unbounded ? "any" : formatted("{} to {}", min, max);
+        if (min_open and max_open) {
+            return formatted("Domain is any {}D vector", components);
+        }
+
+        if (min_open) {
+            return formatted("Domain is any {}D vector with components {:g} or smaller", components, max);
+        }
+
+        if (max_open) {
+            return formatted("Domain is any {}D vector with components {:g} or bigger", components, min);
+        }
+
+        return formatted("Domain is any {}D vector with components from {:g} to {:g}", components, min, max);
     }
 
     [[nodiscard]] inline std::string domain_text(const game::Dvar& dvar) {
@@ -67,22 +95,74 @@ namespace crystal::dvar {
 
         switch (dvar.type) {
             case boolean:
-                return "0 or 1";
-            case integer:
-                return range_text(domain.integer);
-            case floating:
+                return "Domain is 0 or 1";
+            case floating: {
+                const auto& [min, max] = domain.floating;
+                const auto min_open = min <= std::numeric_limits<float>::lowest();
+                const auto max_open = max >= std::numeric_limits<float>::max();
+
+                if (min_open and max_open) {
+                    return "Domain is any number";
+                }
+
+                if (min_open) {
+                    return formatted("Domain is any number {:g} or smaller", max);
+                }
+
+                if (max_open) {
+                    return formatted("Domain is any number {:g} or bigger", min);
+                }
+
+                return formatted("Domain is any number from {:g} to {:g}", min, max);
+            }
             case vec2:
+                return vector_domain_text(2, domain.vec2);
             case vec3:
-            case vec4:
-                return range_text(domain.floating);
-            case enumeration:
-                return std::span{domain.enumeration.strings, static_cast<std::size_t>(domain.enumeration.count)}
-                    | joined(", ");
-            case string:
-                return "text";
-            case color:
             case vec3_color:
-                return "color";
+                return vector_domain_text(3, domain.vec3);
+            case vec4:
+                return vector_domain_text(4, domain.vec4);
+            case integer: {
+                const auto& [min, max] = domain.integer;
+                const auto min_open = min == std::numeric_limits<std::int32_t>::min();
+                const auto max_open = max == std::numeric_limits<std::int32_t>::max();
+
+                if (min_open and max_open) {
+                    return "Domain is any integer";
+                }
+
+                if (min_open) {
+                    return formatted("Domain is any integer {} or smaller", max);
+                }
+
+                if (max_open) {
+                    return formatted("Domain is any integer {} or bigger", min);
+                }
+
+                return formatted("Domain is any integer from {} to {}", min, max);
+            }
+            case enumeration: {
+                std::string text{"Domain is one of the following:"};
+
+                if (domain.enumeration.strings != nullptr and domain.enumeration.count > 0) {
+                    const std::span strings{
+                        domain.enumeration.strings,
+                        static_cast<std::size_t>(domain.enumeration.count),
+                    };
+
+                    for (const auto [index, name] : std::views::enumerate(strings)) {
+                        if (name != nullptr) {
+                            text.append(formatted("\n  {:2}: {}", index, name));
+                        }
+                    }
+                }
+
+                return text;
+            }
+            case string:
+                return "Domain is any text";
+            case color:
+                return "Domain is any 4-component color, in RGBA format";
         }
 
         panic("dvar '{}' has unknown type {}", dvar.name, std::to_underlying(dvar.type));
@@ -93,6 +173,7 @@ namespace crystal::dvar {
             .value = game::dvar_displayable_value(&dvar),
             .reset = game::dvar_value_to_string(&dvar, dvar.reset),
             .domain = domain_text(dvar),
+            .help = help(dvar),
         };
     }
 

@@ -744,6 +744,7 @@ namespace crystal::game {
     inline constexpr Symbol<float> com_code_time_scale{0x144734D2C};
     inline constexpr Symbol<void()> com_frame_try_block_function{0x140458230};
     inline constexpr Symbol<void()> com_quit_f{0x140459C60};
+    inline constexpr Symbol<void()> com_register_dvars{0x140458DC0};
     inline constexpr Symbol<void(float, float, std::int32_t)> com_set_slow_motion{0x14045AED0};
     inline constexpr Symbol<SlowMotionCommon> com_slow_motion{0x144734C58};
 
@@ -800,10 +801,40 @@ namespace crystal::game {
         dvar_set_from_string_by_name_from_source{0x140537D00};
     inline constexpr Symbol<void(const Dvar*, DvarValue, DvarSetSource)> dvar_set_variant{0x1405382B0};
     inline constexpr Symbol<
-        const Dvar*(const char*, DvarType, DvarFlags, DvarValue, DvarLimits, const char*)
+        const Dvar*(const char*, bool, DvarFlags, const char*)
+    > dvar_register_bool{0x1405362A0};
+    inline constexpr Symbol<
+        const Dvar*(const char*, float, float, float, float, DvarFlags, const char*)
+    > dvar_register_color{0x140536380};
+    inline constexpr Symbol<
+        const Dvar*(const char*, const char* const*, std::int32_t, DvarFlags, const char*)
+    > dvar_register_enum{0x140536580};
+    inline constexpr Symbol<
+        const Dvar*(const char*, float, float, float, DvarFlags, const char*)
+    > dvar_register_float{0x140536680};
+    inline constexpr Symbol<
+        const Dvar*(const char*, std::int32_t, std::int32_t, std::int32_t, DvarFlags, const char*)
+    > dvar_register_int{0x1405367B0};
+    inline constexpr Symbol<
+        const Dvar*(const char*, DvarType, DvarFlags, DvarValue, DvarLimits)
     > dvar_register_new{0x1405368A0};
     inline constexpr Symbol<
-        void(Dvar*, const char*, DvarType, DvarFlags, DvarValue, DvarLimits, const char*)
+        const Dvar*(const char*, const char*, DvarFlags, const char*)
+    > dvar_register_string{0x140536BB0};
+    inline constexpr Symbol<
+        const Dvar*(const char*, float, float, float, float, DvarFlags, const char*)
+    > dvar_register_vec2{0x140536C80};
+    inline constexpr Symbol<
+        const Dvar*(const char*, float, float, float, float, float, DvarFlags, const char*)
+    > dvar_register_vec3{0x140536DA0};
+    inline constexpr Symbol<
+        const Dvar*(const char*, float, float, float, float, DvarFlags, const char*)
+    > dvar_register_vec3_color{0x140536ED0};
+    inline constexpr Symbol<
+        const Dvar*(const char*, float, float, float, float, float, float, DvarFlags, const char*)
+    > dvar_register_vec4{0x140536FF0};
+    inline constexpr Symbol<
+        void(Dvar*, const char*, DvarType, DvarFlags, DvarValue, DvarLimits)
     > dvar_reregister{0x140537130};
 
     inline constexpr Symbol<

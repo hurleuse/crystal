@@ -5,19 +5,61 @@
 #include "gui/input.hpp"
 
 namespace crystal::gui {
-    // A prompt that drops down from the top of the screen and, opened with Shift held, the log (core/log.hpp) under
-    // it. It remembers what was entered, and completes the first word of a line to the names the mod offers.
     class Console {
     public:
-        // The mod's side of the prompt: what its game can be told.
+        enum class MatchKind {
+            command,
+            dvar,
+            argument,
+        };
+
+        struct Match {
+            std::string name;
+            std::string value{};
+            std::string detail{};
+            MatchKind kind{};
+        };
+
+        struct DvarInfo {
+            std::string name;
+            std::string value;
+            std::string reset;
+            std::string description;
+            std::string domain;
+            bool enumeration{};
+        };
+
+        struct Context {
+            std::string command;
+            std::vector<std::string> args;
+            std::size_t arg_index{};
+        };
+
+        struct Colors {
+            ImVec4 input_box{0.20f, 0.20f, 0.20f, 0.90f};
+            ImVec4 input_hint_box{0.30f, 0.30f, 0.30f, 1.00f};
+            ImVec4 output_bar{0.50f, 0.50f, 0.50f, 0.60f};
+            ImVec4 output_slider{1.00f, 1.00f, 1.00f, 1.00f};
+            ImVec4 output_window{0.25f, 0.25f, 0.25f, 0.85f};
+            ImVec4 dvar_match{1.00f, 1.00f, 0.80f, 1.00f};
+            ImVec4 dvar_value{1.00f, 1.00f, 0.80f, 1.00f};
+            ImVec4 dvar_inactive_value{0.80f, 0.80f, 0.80f, 1.00f};
+            ImVec4 cmd_match{0.80f, 0.80f, 1.00f, 1.00f};
+            ImVec4 ghost{0.50f, 0.50f, 0.50f, 1.00f};
+            ImVec4 selected{1.00f, 0.80f, 0.30f, 1.00f};
+        };
+
         struct Commands {
-            // The names a word could be the start or a part of, best first. Asked when the word changes.
-            std::function<std::vector<std::string>(std::string_view word)> matching;
-
-            // What is shown beside a name that is offered: its value first, then whatever else is worth knowing.
-            std::function<std::vector<std::string>(CStringView name)> described;
-
-            // A line that was entered.
+            std::string prompt{"Crystal>"};
+            std::string branding{"Crystal "};
+            std::function<std::vector<Match>()> entries;
+            std::function<std::vector<Match>(const Context& context)> arguments{};
+            std::function<bool(std::string_view command, std::size_t arg_index)> show_argument_list{};
+            std::function<std::optional<DvarInfo>(CStringView name)> dvar_info{};
+            std::function<std::optional<std::string>(CStringView name)> command_name{};
+            std::function<bool(std::string_view command, std::size_t arg_index)> append_space{};
+            std::function<std::uint32_t()> generation{};
+            std::function<Colors()> colors{};
             std::function<void(CStringView line)> run;
         };
 
@@ -26,8 +68,9 @@ namespace crystal::gui {
         Console& operator=(const Console&) = delete;
         ~Console();
 
-        // Takes this frame's input and draws the console when it is open.
         void frame();
+        void clear();
+        [[nodiscard]] bool open() const;
 
     private:
         struct State;

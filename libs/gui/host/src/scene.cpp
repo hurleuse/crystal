@@ -3,6 +3,46 @@
 
 namespace crystal::gui::host {
     namespace {
+        const auto sample_dvars = std::to_array<Console::DvarInfo>({
+            {
+                .name = "cg_fov",
+                .value = "90",
+                .reset = "65",
+                .description = "The field of view angle in degrees",
+                .domain = "Domain is any number from 65 to 120",
+            },
+            {
+                .name = "cg_fovScale",
+                .value = "1",
+                .reset = "1",
+                .description = "Scale applied to the field of view",
+                .domain = "Domain is any number from 0.2 to 2",
+            },
+            {
+                .name = "r_fullbright",
+                .value = "0",
+                .reset = "0",
+                .description = "Toggles rendering without lighting",
+                .domain = "Domain is 0 or 1",
+            },
+            {
+                .name = "glass_mode",
+                .value = "frosted",
+                .reset = "clear",
+                .description = "Backdrop glass finish",
+                .domain = "Domain is one of the following:\n   0: clear\n   1: frosted\n   2: tinted",
+                .enumeration = true,
+            },
+        });
+
+        const auto sample_commands = std::to_array<std::string_view>({
+            "clear",
+            "echo",
+            "map",
+            "quit",
+            "set",
+        });
+
         const auto names = std::to_array<std::string>({
             "glass_clear",
             "glass_frosted",
@@ -12,16 +52,77 @@ namespace crystal::gui::host {
             "outline",
         });
 
-        [[nodiscard]] std::vector<std::string> matching(const std::string_view word) {
-            return names
-                | std::views::filter([word](const std::string& name) {
-                    return icontains(name, word);
-                })
-                | std::ranges::to<std::vector>();
+        [[nodiscard]] std::vector<Console::Match> console_entries() {
+            std::vector<Console::Match> matches{};
+
+            for (const auto& dvar : sample_dvars) {
+                matches.push_back({
+                    .name = dvar.name,
+                    .value = dvar.value,
+                    .detail = dvar.description,
+                    .kind = Console::MatchKind::dvar,
+                });
+            }
+
+            for (const auto command : sample_commands) {
+                matches.push_back({
+                    .name = std::string{command},
+                    .kind = Console::MatchKind::command,
+                });
+            }
+
+            return matches;
         }
 
-        [[nodiscard]] std::vector<std::string> described(const std::string_view name) {
-            return {decimal(name.size()), "letters"};
+        [[nodiscard]] std::optional<Console::DvarInfo> console_dvar(const CStringView name) {
+            return sample_dvars | find_if([name](const Console::DvarInfo& info) {
+                return iequals(info.name, name);
+            });
+        }
+
+        [[nodiscard]] std::optional<std::string> console_command(const CStringView name) {
+            return (sample_commands | find_if([name](const std::string_view candidate) {
+                return iequals(candidate, name);
+            })).transform([](const std::string_view candidate) {
+                return std::string{candidate};
+            });
+        }
+
+        [[nodiscard]] std::vector<Console::Match> console_arguments(const Console::Context& context) {
+            if (context.command == "set" and context.arg_index == 1uz) {
+                return sample_dvars
+                    | std::views::transform([](const Console::DvarInfo& dvar) {
+                        return Console::Match{
+                            .name = dvar.name,
+                            .value = dvar.value,
+                            .detail = dvar.description,
+                            .kind = Console::MatchKind::dvar,
+                        };
+                    })
+                    | std::ranges::to<std::vector>();
+            }
+
+            if (context.arg_index == 1uz) {
+                if (const auto dvar = console_dvar(context.command)) {
+                    std::vector<Console::Match> values{{
+                        .name = dvar->value,
+                        .value = dvar->value == dvar->reset ? "current, default" : "current",
+                        .kind = Console::MatchKind::argument,
+                    }};
+
+                    if (dvar->value != dvar->reset) {
+                        values.push_back({
+                            .name = dvar->reset,
+                            .value = "default",
+                            .kind = Console::MatchKind::argument,
+                        });
+                    }
+
+                    return values;
+                }
+            }
+
+            return {};
         }
 
         void paint_backdrop(const Backdrop& backdrop, const input::Binding& toggle) {
@@ -71,9 +172,22 @@ namespace crystal::gui::host {
 
     Scene::Scene(config::Live<Settings>& settings)
         : settings_{settings}, menu_{std::bind_front(&Scene::root, this)}, console_{{
-            .matching = matching,
-            .described = described,
-            .run = [this](const std::string_view line) {
+            .prompt = "Crystal: host>",
+            .branding = "Crystal ",
+            .entries = console_entries,
+            .arguments = console_arguments,
+            .dvar_info = console_dvar,
+            .command_name = console_command,
+            .append_space = [](const std::string_view command, const std::size_t arg_index) {
+                return arg_index == 1uz and command == "set";
+            },
+            .run = [this](const CStringView line) {
+                if (iequals(trimmed(line), "clear")) {
+                    console_.clear();
+
+                    return;
+                }
+
                 menu_.toast(formatted("Entered {}", line));
             },
         }} {}

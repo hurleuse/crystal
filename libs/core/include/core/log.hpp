@@ -19,6 +19,7 @@ namespace crystal::log {
     // gives.
     void read(std::function_ref<void(const Lines&)> reader);
     void write(Level level, std::string_view message);
+    void clear();
 
     // Opens a console window for an executable that starts without one, so its standard output shows the log.
     void open_console();

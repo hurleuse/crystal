@@ -9,10 +9,13 @@ registration hooks.
   `dvar::Definition<Kind>` is the flags, value and limits of one type. The engine's own `DvarLimits` only has
   `enumeration`, `integer`, `value` and `vector`.
 - **All ten `Dvar_Register*` functions funnel into two internal entry points.** `Dvar_RegisterVariant` is inlined into
-  every typed register function (`Dvar_RegisterBool`, `Color`, `Enum`, `Float`, `Int`, `String`, `Vec2`, `Vec3`,
-  `Vec3Color` at `0x140536ED0`, `Vec4`), and each one calls `Dvar_RegisterNew` (`0x1405368A0`) when the name is absent
-  or `Dvar_Reregister` (`0x140537130`) when it already exists. Detouring those two covers every dvar registration in the
-  binary.
+  every typed register function (`Dvar_RegisterBool` at `0x1405362A0`, `Color` at `0x140536380`, `Enum` at
+  `0x140536580`, `Float` at `0x140536680`, `Int` at `0x1405367B0`, `String` at `0x140536BB0`, `Vec2` at `0x140536C80`,
+  `Vec3` at `0x140536DA0`, `Vec3Color` at `0x140536ED0`, `Vec4` at `0x140536FF0`), and each one calls `Dvar_RegisterNew`
+  (`0x1405368A0`) when the name is absent or `Dvar_Reregister` (`0x140537130`) when it already exists. Detouring those
+  two covers every dvar registration in the binary for overrides. Callers still pass the description string as the last
+  argument of each typed `Dvar_Register*` function, but `Dvar_RegisterNew` and `Dvar_Reregister` do not take or store
+  it, so `dvar.cpp` also detours the ten typed functions to record non-external dvar descriptions for the console.
 - **`Dvar_RegisterVariant` picks the entry point by looking the name up.** It uses `Dvar_FindMalleableVar`
   (`0x1405354D0`; `Dvar_FindVar` is a thunk to it) and calls one of the two entry points. The engine also ORs the
   flags into the calling thread's `dvar_modifiedFlags` (offset 148 of its TLS block).

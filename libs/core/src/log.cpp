@@ -15,6 +15,12 @@ namespace crystal::log {
         reader(lines);
     }
 
+    void clear() {
+        auto& [mutex, lines] = backlog();
+        const std::scoped_lock _{mutex};
+        lines.clear();
+    }
+
     void write(const Level level, const std::string_view message) {
         static std::mutex sink_mutex{};
 

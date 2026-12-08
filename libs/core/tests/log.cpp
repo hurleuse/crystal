@@ -11,6 +11,15 @@ namespace crystal {
                     testing::expect_equal(lines.back().level, log::Level::warn);
                 });
             }
+
+            static void clear_empties_the_backlog() {
+                log::info("kept until cleared");
+                log::clear();
+
+                log::read([](const log::Lines& lines) {
+                    testing::expect(lines.empty(), "empty backlog");
+                });
+            }
         };
     }
 }
