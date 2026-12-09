@@ -1,0 +1,18 @@
+[submodule "third_party/glaze"]
+	path = third_party/glaze
+	url = https://github.com/stephenberry/glaze.git
+[submodule "third_party/gsc_tool"]
+	path = third_party/gsc_tool
+	url = https://github.com/xensik/gsc-tool.git
+[submodule "third_party/imgui"]
+	path = third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "third_party/safetyhook"]
+	path = third_party/safetyhook
+	url = https://github.com/hurleuse/safetyhook.git
+[submodule "third_party/zlib_ng"]
+	path = third_party/zlib_ng
+	url = https://github.com/zlib-ng/zlib-ng.git
+[submodule "third_party/zydis"]
+	path = third_party/zydis
+	url = https://github.com/zyantific/zydis.git

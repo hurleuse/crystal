@@ -1,24 +1,16 @@
 include_guard(GLOBAL)
-include(FetchContent)
 
-FetchContent_Declare(
-    imgui
-    GIT_REPOSITORY https://github.com/ocornut/imgui.git
-    GIT_TAG v1.93.0
-    GIT_SHALLOW ON
-)
-
-FetchContent_MakeAvailable(imgui)
+crystal_dependency_source(imgui_source imgui imgui.cpp)
 
 add_library(
     imgui
     STATIC
     EXCLUDE_FROM_ALL
-        ${imgui_SOURCE_DIR}/imgui.cpp
-        ${imgui_SOURCE_DIR}/imgui_draw.cpp
-        ${imgui_SOURCE_DIR}/imgui_tables.cpp
-        ${imgui_SOURCE_DIR}/imgui_widgets.cpp
-        ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
+        "${imgui_source}/imgui.cpp"
+        "${imgui_source}/imgui_draw.cpp"
+        "${imgui_source}/imgui_tables.cpp"
+        "${imgui_source}/imgui_widgets.cpp"
+        "${imgui_source}/misc/cpp/imgui_stdlib.cpp"
 )
 
 add_library(imgui::imgui ALIAS imgui)
@@ -27,8 +19,8 @@ target_include_directories(
     imgui
     SYSTEM
     PUBLIC
-        ${imgui_SOURCE_DIR}
-        ${imgui_SOURCE_DIR}/misc/cpp
+        "${imgui_source}"
+        "${imgui_source}/misc/cpp"
 )
 
 target_compile_options(
@@ -44,16 +36,16 @@ function(imgui_backend name)
         return()
     endif()
 
-    FetchContent_GetProperties(imgui SOURCE_DIR source)
+    crystal_dependency_source(source imgui imgui.cpp)
 
-    add_library(imgui_${name} STATIC EXCLUDE_FROM_ALL ${source}/backends/imgui_impl_${name}.cpp)
+    add_library(imgui_${name} STATIC EXCLUDE_FROM_ALL "${source}/backends/imgui_impl_${name}.cpp")
     add_library(imgui::${name} ALIAS imgui_${name})
 
     target_include_directories(
         imgui_${name}
         SYSTEM
         PUBLIC
-            ${source}/backends
+            "${source}/backends"
     )
 
     target_compile_options(

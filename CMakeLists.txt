@@ -60,6 +60,7 @@ endif()
 enable_testing()
 
 include(crystal)
+include(dependencies/local)
 
 foreach(library core testing memory component loader gui)
     add_subdirectory(libs/${library})

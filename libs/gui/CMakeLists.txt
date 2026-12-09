@@ -1,5 +1,4 @@
 include(dependencies/imgui)
-include(fonts.cmake)
 
 crystal_library(
     gui
@@ -18,7 +17,7 @@ target_compile_definitions(
 target_compile_options(
     crystal_gui
     PRIVATE
-        --embed-dir=${fonts_directory}
+        "--embed-dir=${PROJECT_SOURCE_DIR}/third_party/fonts"
 )
 
 add_subdirectory(backends/null)

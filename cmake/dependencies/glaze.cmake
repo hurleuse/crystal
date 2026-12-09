@@ -1,13 +1,9 @@
 include_guard(GLOBAL)
-include(FetchContent)
 
-FetchContent_Declare(
-    glaze
-    GIT_REPOSITORY https://github.com/stephenberry/glaze.git
-    GIT_TAG v9.1.0
-    GIT_SHALLOW ON
+crystal_dependency_source(glaze_source glaze CMakeLists.txt)
+add_subdirectory(
+    "${glaze_source}"
+    "${CMAKE_BINARY_DIR}/third_party/glaze"
     EXCLUDE_FROM_ALL
     SYSTEM
 )
-
-FetchContent_MakeAvailable(glaze)

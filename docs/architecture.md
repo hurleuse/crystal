@@ -17,6 +17,7 @@ under `games/` and is built into its own `crystal.exe`.
 | `libs/gui/host/` | `crystal::gui_host`, `gui_host` | The harness: a window, a surface for each graphics API, and a scene of everything the library draws |
 | `libs/testing/` | `crystal::testing` | The test runner |
 | `games/iw6/` | `iw6` | The Call of Duty: Ghosts mod |
+| `third_party/` | | Pinned library submodules and the GUI's fonts |
 | `re_reference/` | | The disassembly dump of each game, kept out of the repository, read with `tools/asm_slice.py` and written by `tools/ida_export.py` (`re_reference/README.md`) |
 
 Every library needs `core` and none needs another: `memory`, `component`, `loader` and `gui` know nothing of each
@@ -34,9 +35,21 @@ headers of the repository it uses, and a header few files need (`<fstream>`, `<z
 A folder is built by convention, with the functions of `cmake/crystal.cmake`: `crystal_library(<name>)` makes
 `crystal::<name>` from `include/` and the sources under `src/` (header-only without any), and `crystal_tests(<module>)`
 makes the tests from `tests/*.cpp`. `crystal_mod(<game>)` (`libs/loader/mod/mod.cmake`) makes a mod from `src/` and
-its tests from `tests/`. A third-party dependency is a module under `cmake/dependencies/` that the folder using it
-includes: what only one game needs is fetched only when that game is configured, and nothing is built for a target
-that does not need it. Executables are linked with `ld.lld`, which the configure step asks for.
+its tests from `tests/`. Modules under `cmake/dependencies/` use local sources under `third_party/`.
+Each dependency is built only when a target needs it. Executables are linked with `ld.lld`, which the configure step asks for.
+
+After cloning or updating the repository, populate the pinned library sources before configuring.
+Zycore is a submodule of Zydis.
+
+```sh
+git submodule update --init
+git -C third_party/zydis submodule update --init
+cmake --preset default
+cmake --build --preset default
+ctest --preset default
+```
+
+CMake uses the checked-out libraries and the font files in `third_party/fonts/` offline.
 
 Configuration compiles a C++26 probe for reflection, expansion statements and `std::inplace_vector`.
 First-party C++ targets use GCC reflection and allow 67,108,864 operations per constant evaluation. Set

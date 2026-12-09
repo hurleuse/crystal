@@ -1,5 +1,4 @@
 include_guard(GLOBAL)
-include(FetchContent)
 
 block()
     set(BUILD_SHARED_LIBS OFF)
@@ -8,14 +7,11 @@ block()
     set(WITH_GZFILEOP OFF)
     set(SKIP_INSTALL_ALL ON)
 
-    FetchContent_Declare(
-        zlib_ng
-        GIT_REPOSITORY https://github.com/zlib-ng/zlib-ng.git
-        GIT_TAG 2.3.3
-        GIT_SHALLOW ON
+    crystal_dependency_source(zlib_ng_source zlib_ng CMakeLists.txt)
+    add_subdirectory(
+        "${zlib_ng_source}"
+        "${CMAKE_BINARY_DIR}/third_party/zlib_ng"
         EXCLUDE_FROM_ALL
         SYSTEM
     )
-
-    FetchContent_MakeAvailable(zlib_ng)
 endblock()
