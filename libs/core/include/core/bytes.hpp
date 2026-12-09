@@ -38,7 +38,42 @@ namespace crystal {
     struct BitField {
         std::size_t shift;
         std::size_t width;
+
+        [[nodiscard]] constexpr bool fits(const std::size_t digits) const noexcept {
+            return shift <= digits and width <= digits - shift;
+        }
     };
+
+    template<typename T>
+    concept UnsignedWord = std::unsigned_integral<T> and std::same_as<T, std::remove_cv_t<T>>
+        and not std::same_as<T, bool>;
+
+    template<UnsignedWord T, std::endian Order = std::endian::little>
+    [[nodiscard]] constexpr std::optional<T> read_word(std::span<const std::byte>& source) noexcept {
+        const auto prefix = take_prefix(source, sizeof(T));
+        if (not prefix) {
+            return std::nullopt;
+        }
+
+        std::array<std::byte, sizeof(T)> bytes{};
+        std::ranges::copy(*prefix, bytes.begin());
+        const auto value = std::bit_cast<T>(bytes);
+
+        return Order == std::endian::native ? value : std::byteswap(value);
+    }
+
+    template<std::endian Order = std::endian::little, UnsignedWord T>
+    [[nodiscard]] constexpr bool write_word(std::span<std::byte>& destination, const T value) noexcept {
+        const auto prefix = take_prefix(destination, sizeof(T));
+        if (not prefix) {
+            return false;
+        }
+
+        const auto stored = Order == std::endian::native ? value : std::byteswap(value);
+        std::ranges::copy(std::bit_cast<std::array<std::byte, sizeof(T)>>(stored), prefix->begin());
+
+        return true;
+    }
 
     [[nodiscard]] consteval BitField bit_field(const std::meta::info member) {
         const auto offset = std::meta::offset_of(member);
@@ -49,19 +84,43 @@ namespace crystal {
         };
     }
 
-    template<std::unsigned_integral T>
+    template<UnsignedWord T>
+    [[nodiscard]] constexpr T low_bits(const std::size_t width) {
+        constexpr auto digits = static_cast<std::size_t>(std::numeric_limits<T>::digits);
+        if (width > digits) {
+            panic("cannot fit {} bits in a {}-bit word", width, digits);
+        }
+
+        return width == 0uz ? T{} : static_cast<T>(std::numeric_limits<T>::max() >> (digits - width));
+    }
+
+    template<UnsignedWord T>
     [[nodiscard]] constexpr T bits_at(const T word, const BitField field) {
-        return static_cast<T>(word >> field.shift & ((T{1} << field.width) - T{1}));
+        if (not field.fits(std::numeric_limits<T>::digits)) {
+            panic("invalid bit field at {} of width {}", field.shift, field.width);
+        }
+
+        return field.width == 0uz ? T{} : static_cast<T>((word >> field.shift) & low_bits<T>(field.width));
     }
 
-    template<std::unsigned_integral T>
+    template<UnsignedWord T>
     [[nodiscard]] constexpr T with_bits(const T word, const BitField field, const T value) {
-        const auto mask = static_cast<T>(((T{1} << field.width) - T{1}) << field.shift);
+        if (not field.fits(std::numeric_limits<T>::digits)) {
+            panic("invalid bit field at {} of width {}", field.shift, field.width);
+        }
 
-        return static_cast<T>((word & ~mask) | (value << field.shift & mask));
+        if (field.width == 0uz) {
+            return word;
+        }
+
+        const auto low_mask = low_bits<T>(field.width);
+        const auto mask = static_cast<T>(low_mask << field.shift);
+        const auto inserted = static_cast<T>((value & low_mask) << field.shift);
+
+        return static_cast<T>((word & ~mask) | inserted);
     }
 
-    template<std::unsigned_integral T>
+    template<UnsignedWord T>
     [[nodiscard]] constexpr bool has_bit(const T bits, const std::size_t place) {
         return bits_at(
             bits,

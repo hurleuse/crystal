@@ -75,6 +75,10 @@ namespace crystal {
         const std::format_string<Args...> pattern,
         Args&&... args
     ) {
+        if (buffer.empty()) {
+            return {};
+        }
+
         const auto end = std::format_to_n(buffer.data(), std::ssize(buffer), pattern, std::forward<Args>(args)...).out;
 
         return {buffer.data(), end};
@@ -86,7 +90,10 @@ namespace crystal {
         }
 
         const auto count = std::min(text.size(), buffer.size() - 1uz);
-        std::char_traits<char>::move(buffer.data(), text.data(), count);
+        if (count != 0uz) {
+            std::char_traits<char>::move(buffer.data(), text.data(), count);
+        }
+
         buffer[count] = '\0';
 
         return *CStringView::from_terminated(buffer.first(count + 1uz));
@@ -99,22 +106,47 @@ namespace crystal {
         return leading.substr(0uz, leading.find_last_not_of(whitespace) + 1uz);
     }
 
-    // Splitting with std::views::split runs a compile-time caller over many texts past GCC's constexpr operation limit.
-    [[nodiscard]] constexpr bool mentions(const std::string_view text, const std::string_view keywords) {
-        const auto end = keywords.find(' ');
+    [[nodiscard]] constexpr std::optional<std::pair<std::string_view, std::string_view>> split_once(
+        const std::string_view text,
+        const char delimiter
+    ) noexcept {
+        const auto pos = text.find(delimiter);
+        if (pos == std::string_view::npos) {
+            return std::nullopt;
+        }
 
-        return text.contains(keywords.substr(0uz, end))
-            or (end != std::string_view::npos and mentions(text, keywords.substr(end + 1uz)));
+        return std::pair{text.substr(0uz, pos), text.substr(pos + 1uz)};
+    }
+
+    // Splitting with std::views::split runs a compile-time caller over many texts past GCC's constexpr operation limit.
+    [[nodiscard]] constexpr bool mentions(const std::string_view text, std::string_view keywords) {
+        while (not keywords.empty()) {
+            const auto end = keywords.find(' ');
+            if (end != 0uz and text.contains(keywords.substr(0uz, end))) {
+                return true;
+            }
+
+            if (end == std::string_view::npos) {
+                break;
+            }
+
+            keywords.remove_prefix(end + 1uz);
+        }
+
+        return false;
     }
 
     [[nodiscard]] constexpr std::string_view leading_words(const std::string_view identifier, const std::size_t count) {
-        const auto end = identifier.find('_');
-
-        if (count == 1uz or end == std::string_view::npos) {
-            return identifier.substr(0uz, end);
+        if (count == 0uz) {
+            return identifier.substr(0uz, 0uz);
         }
 
-        return identifier.substr(0uz, end + 1uz + leading_words(identifier.substr(end + 1uz), count - 1uz).size());
+        auto end = identifier.find('_');
+        for (auto words = 1uz; words < count and end != std::string_view::npos; ++words) {
+            end = identifier.find('_', end + 1uz);
+        }
+
+        return identifier.substr(0uz, end);
     }
 
     template<std::integral T>
@@ -127,6 +159,10 @@ namespace crystal {
 
     template<typename T>
     [[nodiscard]] constexpr std::optional<T> from_decimal(const std::string_view text) {
+        if (text.empty()) {
+            return std::nullopt;
+        }
+
         T value{};
         const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
 
@@ -135,15 +171,24 @@ namespace crystal {
 
     template<typename T>
     [[nodiscard]] constexpr bool begins_decimal(const std::string_view text) {
-        if (text.size() < 63uz) {
-            std::array<char, 64> buffer{};
-            std::ranges::copy(text, buffer.begin());
-            buffer[text.size()] = '0';
-
-            return from_decimal<T>({buffer.data(), text.size() + 1uz}).has_value();
+        if (text.empty() or (text == "-" and std::is_signed_v<T>)) {
+            return true;
         }
 
-        return from_decimal<T>(std::string{text} + '0').has_value();
+        T value{};
+        const auto last = text.data() + text.size();
+        const auto [end, error] = std::from_chars(text.data(), last, value);
+        if constexpr (std::floating_point<T>) {
+            if (one_of(text, ".", "-.")) {
+                return true;
+            }
+
+            if (end != text.data() and end != last) {
+                return one_of(std::string_view{end, last}, "e", "e+", "e-", "E", "E+", "E-");
+            }
+        }
+
+        return error == std::errc{} and end == last;
     }
 
     template<const auto& Compare>

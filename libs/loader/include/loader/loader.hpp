@@ -27,12 +27,16 @@ namespace crystal::loader {
             return (replacements_ | find(name, &Entry::first)).transform(&Entry::second);
         }
 
-        [[nodiscard]] auto names() const {
-            return replacements_ | std::views::keys;
+        [[nodiscard]] auto names() const& {
+            return replacements_ | std::views::keys | std::views::transform([](const std::string& name) {
+                return std::string_view{name};
+            });
         }
 
+        void names() const&& = delete;
+
     private:
-        using Entry = std::pair<std::string_view, std::uintptr_t>;
+        using Entry = std::pair<std::string, std::uintptr_t>;
 
         std::vector<Entry> replacements_;
     };

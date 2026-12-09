@@ -1,5 +1,15 @@
 #pragma once
 
+#include <array>
+#include <charconv>
+#include <cstdint>
+#include <format>
+#include <limits>
+#include <meta>
+#include <vector>
+
+#include "core/ranges.hpp"
+
 namespace crystal::reflect {
     template<typename E>
     concept Enumeration = std::is_enum_v<E>;
@@ -87,14 +97,38 @@ namespace crystal::reflect {
     );
 
     template<Enumeration E>
-    inline constexpr auto slots = static_cast<std::size_t>(std::to_underlying(std::ranges::max(enumerators<E>))) + 1uz;
+    inline constexpr auto slots = [] consteval {
+        if (enumerators<E>.empty()) {
+            return 0uz;
+        }
+
+        static_assert(std::ranges::all_of(enumerators<E>, [](const E key) {
+            const auto value = std::to_underlying(key);
+            if constexpr (std::is_signed_v<decltype(value)>) {
+                if (value < 0) {
+                    return false;
+                }
+            }
+
+            return static_cast<std::uintmax_t>(value) < std::numeric_limits<std::size_t>::max();
+        }), "EnumArray keys must be nonnegative indices");
+
+        return static_cast<std::size_t>(std::to_underlying(std::ranges::max(enumerators<E>))) + 1uz;
+    }();
+
+    [[noreturn]] void invalid_enum_index(std::size_t index, std::size_t slots);
 
     template<Enumeration E, typename T>
     struct EnumArray : std::array<T, slots<E>> {
         using key_type = E;
 
         [[nodiscard]] constexpr auto& operator[](this auto& self, const E key) {
-            return self.data()[std::to_underlying(key)];
+            const auto index = static_cast<std::size_t>(std::to_underlying(key));
+            if (index >= self.size()) {
+                invalid_enum_index(index, self.size());
+            }
+
+            return self.data()[index];
         }
 
         [[nodiscard]] constexpr auto entries(this auto& self) requires indexed<E> {
@@ -123,15 +157,24 @@ namespace crystal::reflect {
         });
     }
 
+    template<typename T, typename Visit>
+    constexpr void visit_members(T&& object, Visit&& visit) {
+        template for (constexpr auto member : fields<std::remove_cvref_t<T>>) {
+            visit.template operator()<member>(std::forward<T>(object).[: member :]);
+        }
+    }
+
     template<Enumeration E, typename Members>
     [[nodiscard]] constexpr E flags_set_in(const Members& members) {
-        const auto bits = map_fields<Members>([&members]<std::meta::info Field> {
+        std::underlying_type_t<E> bits{};
+        visit_members(members, [&bits]<std::meta::info Field>(const auto& enabled) {
             constexpr auto flag = std::to_underlying(enum_value<E>(std::meta::identifier_of(Field)).value());
-
-            return members.[: Field :] ? flag : decltype(flag){};
+            if (enabled) {
+                bits |= flag;
+            }
         });
 
-        return static_cast<E>(std::ranges::fold_left(bits, std::underlying_type_t<E>{}, std::bit_or{}));
+        return static_cast<E>(bits);
     }
 
     template<std::meta::info... Path>
@@ -141,7 +184,8 @@ namespace crystal::reflect {
 
     [[nodiscard]] consteval std::vector<std::vector<std::meta::info>> paths_between(
         const std::meta::info whole,
-        const std::meta::info part
+        const std::meta::info part,
+        std::vector<std::meta::info>& active
     ) {
         const auto type = std::meta::dealias(whole);
 
@@ -149,7 +193,8 @@ namespace crystal::reflect {
             return {{}};
         }
 
-        if (not std::meta::is_class_type(type)) {
+        if (not std::meta::is_class_type(type) or not std::meta::is_complete_type(type)
+            or std::ranges::contains(active, type)) {
             return {};
         }
 
@@ -159,26 +204,38 @@ namespace crystal::reflect {
                 | std::ranges::to<std::vector>()
             : std::meta::nonstatic_data_members_of(type, std::meta::access_context::unchecked());
         std::vector<std::vector<std::meta::info>> found{};
+        active.push_back(type);
 
         for (const auto step : steps) {
             const auto inner = std::meta::is_type(step) ? step : std::meta::type_of(step);
 
-            for (auto& path : paths_between(std::meta::remove_cv(inner), part)) {
+            for (auto& path : paths_between(std::meta::remove_cv(inner), part, active)) {
                 path.insert(path.begin(), step);
                 found.push_back(std::move(path));
             }
         }
+        active.pop_back();
 
         return found;
     }
 
+    template<typename Whole, typename Part>
+    inline constexpr auto member_path = [] consteval -> std::optional<std::span<const std::meta::info>> {
+        std::vector<std::meta::info> active{};
+        const auto paths = paths_between(^^Whole, ^^Part, active);
+        if (paths.size() != 1uz or std::ranges::any_of(paths.front(), std::meta::is_type)) {
+            return std::nullopt;
+        }
+
+        return std::define_static_array(paths.front());
+    }();
+
     template<typename Part, typename Whole>
-    concept PartOf = paths_between(^^Whole, ^^Part).size() == 1uz
-        and std::ranges::none_of(paths_between(^^Whole, ^^Part).front(), std::meta::is_type);
+    concept PartOf = member_path<Whole, Part>.has_value();
 
     template<typename Whole, PartOf<Whole> Part, typename Visit>
     constexpr decltype(auto) with_path(Visit&& visit) {
-        static constexpr auto path = std::define_static_array(paths_between(^^Whole, ^^Part).front());
+        static constexpr auto path = *member_path<Whole, Part>;
         [[maybe_unused]] static constexpr auto [...step] = std::make_index_sequence<path.size()>{};
 
         return std::forward<Visit>(visit).template operator()<path[step]...>();

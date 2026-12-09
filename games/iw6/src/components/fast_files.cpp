@@ -231,13 +231,12 @@ namespace crystal {
                             return next(dst, size, 0);
                         }
 
-                        const auto taken = buffered.first(std::min<std::size_t>(size, buffered.size()));
+                        const auto taken = *take_prefix(buffered, std::min<std::size_t>(size, buffered.size()));
 
                         if (dst != nullptr) {
                             dst = std::ranges::copy(taken, dst).out;
                         }
 
-                        buffered = buffered.subspan(taken.size());
                         size -= static_cast<std::uint32_t>(taken.size());
                     }
 

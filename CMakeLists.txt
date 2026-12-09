@@ -11,6 +11,42 @@ if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_VERSION VERSIO
     )
 endif()
 
+include(CheckCXXSourceCompiles)
+include(CMakePushCheckState)
+block()
+    set(CMAKE_CXX_STANDARD 26)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_FLAGS "-freflection")
+    check_cxx_source_compiles([=[
+        #include <inplace_vector>
+        #include <meta>
+
+        struct Sample { int value; };
+
+        consteval int sum() {
+            static constexpr auto fields = std::define_static_array(
+                std::meta::nonstatic_data_members_of(^^Sample, std::meta::access_context::current())
+            );
+            std::inplace_vector<int, 1> values;
+            constexpr Sample sample{42};
+            template for (constexpr auto field : fields) {
+                values.push_back(sample.[:field:]);
+            }
+            return values.front();
+        }
+
+        static_assert(sum() == 42);
+        int main() {}
+    ]=] CRYSTAL_HAS_CXX26_REFLECTION)
+    cmake_pop_check_state()
+endblock()
+if(NOT CRYSTAL_HAS_CXX26_REFLECTION)
+    message(FATAL_ERROR "The selected C++ compiler and standard library cannot build the project's C++26 reflection probe.")
+endif()
+
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
 
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)

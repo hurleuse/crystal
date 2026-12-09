@@ -30,9 +30,15 @@ namespace crystal::component {
     template<auto& Registry>
     struct KeyedInto : ForEachEntry<[]<std::meta::info Entry> {
         using Key = std::remove_cvref_t<decltype(Registry)>::key_type;
-        constexpr auto key = reflect::enum_value<Key>(std::meta::identifier_of(Entry)).value();
+        constexpr auto name = std::meta::identifier_of(Entry);
+        constexpr auto key = reflect::enum_value<Key>(name);
+        static_assert(key.has_value(), "a keyed entry must match an enumerator");
 
-        Registry[key] = &[: Entry :];
+        auto& slot = Registry[*key];
+        if (slot) {
+            panic("component key {} is already registered", name);
+        }
+        slot = &[: Entry :];
     }> {};
 
     template<reflect::Enumeration Stage>

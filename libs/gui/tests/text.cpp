@@ -48,6 +48,13 @@ namespace crystal {
         }
 
         struct Text : testing::Suite<Text> {
+            static void an_empty_view_has_zero_width() {
+                float measured{};
+                tested::Stage stage{[] {}};
+
+                testing::expect_equal(width_of(stage, measured, {}), 0.0f);
+            }
+
             static void without_markup_a_line_is_drawn_as_it_is() {
                 float measured{};
                 tested::Stage stage{[] {}};

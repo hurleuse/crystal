@@ -161,8 +161,15 @@ namespace crystal::gui::menu {
         }
 
         void paint(const Canvas& canvas, const Choice& choice, const Brush& brush) {
+            const auto index = choice.index.get();
+            if (index >= choice.options.size()) {
+                paint(canvas, choice.options.empty() ? "No options" : "< Unavailable >", brush);
+
+                return;
+            }
+
             std::array<char, 128> buffer{};
-            paint(canvas, format_into(buffer, "< {} >", choice.options[choice.index.get()]), brush);
+            paint(canvas, format_into(buffer, "< {} >", choice.options[index]), brush);
         }
 
         void paint(const Canvas& canvas, const Keys& keys, const Brush& brush) {

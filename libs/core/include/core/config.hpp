@@ -60,9 +60,13 @@ namespace crystal::config {
         void sync();
 
     private:
+        struct Persistence {
+            std::optional<std::string> saved;
+            std::shared_ptr<const T> synced;
+        };
+
         std::filesystem::path file_;
-        std::optional<std::string> saved_;
-        std::shared_ptr<const T> synced_;
+        Guarded<Persistence> persistence_;
     };
 }
 

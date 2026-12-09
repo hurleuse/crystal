@@ -81,6 +81,17 @@ namespace crystal {
         };
 
         struct Registry : testing::Suite<Registry> {
+            [[=testing::Panics{"component key late is already registered"}]]
+            static void a_second_provider_for_the_same_key_panics() {
+                struct Provider {
+                    static void late() {}
+                };
+                static reflect::EnumArray<Stage, void (*)()> slots{};
+                using Install = component::KeyedInto<slots>;
+                Install::install<Provider>();
+                Install::install<Provider>();
+            }
+
             static void a_facet_is_installed_at_the_stage_the_plan_gives_it() {
                 component::run(Stage::early);
                 testing::expect_equal(tested::named, std::set<std::string_view>{"first", "second"});

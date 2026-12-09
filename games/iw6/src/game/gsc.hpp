@@ -102,7 +102,7 @@ namespace crystal::gsc {
         for (const auto& text : texts) {
             const auto piece = CStringView{text}.first_piece();
             held.push_back(game::sl_get_string(piece.c_str(), 0u));
-            lengths.push_back(static_cast<std::uint32_t>(piece.size() + 1uz));
+            lengths.push_back(static_cast<std::uint32_t>(piece.terminated().size()));
         }
 
         return std::invoke(std::forward<F>(use), std::as_const(held).data(), static_cast<std::int32_t>(held.size()));
@@ -140,14 +140,14 @@ namespace crystal::gsc {
         } else {
             game::scr_make_array();
 
-            template for (constexpr auto member : reflect::fields<T>) {
-                constexpr auto name = CStringView::static_copy(std::meta::identifier_of(member));
-                push(value.[: member :]);
+            reflect::visit_members(value, []<std::meta::info Member>(const auto& field) {
+                constexpr auto name = CStringView::static_copy(std::meta::identifier_of(Member));
+                push(field);
 
                 const auto key = game::sl_get_string(name.c_str(), 0u);
                 game::scr_add_array_string_indexed(key);
-                game::sl_remove_ref_to_string_of_size(key, static_cast<std::uint32_t>(name.size() + 1uz));
-            }
+                game::sl_remove_ref_to_string_of_size(key, static_cast<std::uint32_t>(name.terminated().size()));
+            });
         }
     }
 

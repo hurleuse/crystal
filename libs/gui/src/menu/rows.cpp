@@ -45,12 +45,16 @@ namespace crystal::gui::menu {
         const std::size_t words
     ) {
         std::map<std::string_view, std::vector<std::string>> stems{};
+        auto unique = names | std::ranges::to<std::vector<std::string_view>>();
+        std::ranges::sort(unique);
+        const auto repeated = std::ranges::unique(unique);
+        unique.erase(repeated.begin(), repeated.end());
 
-        for (const auto& name : names) {
-            stems[leading_words(name, words)].push_back(name);
+        for (const auto name : unique) {
+            stems[leading_words(name, words)].emplace_back(name);
         }
 
-        if (stems.size() == 1uz and names.size() > 1uz) {
+        if (stems.size() == 1uz and unique.size() > 1uz) {
             return prefix_tree(names, pick, words + 1uz);
         }
 

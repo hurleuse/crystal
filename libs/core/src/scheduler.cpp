@@ -8,6 +8,10 @@ namespace crystal::scheduler {
     }
 
     void Queue::post(Task task, const Duration delay, const std::optional<Duration> period, const Scope& scope) {
+        if (not task or delay < Duration::zero() or (period and *period < Duration::zero())) {
+            panic("invalid scheduler task, delay or period");
+        }
+
         posted_.post({
             .task = std::move(task),
             .wait = delay,
@@ -18,6 +22,10 @@ namespace crystal::scheduler {
     }
 
     void Queue::run(const Duration elapsed) {
+        if (elapsed < Duration::zero()) {
+            panic("scheduler elapsed time must be nonnegative");
+        }
+
         posted_.collect(arrived_);
         std::ignore = advance(elapsed);
     }
@@ -29,6 +37,9 @@ namespace crystal::scheduler {
         while (true) {
             posted_.await(next, arrived_);
             next = advance(watch.lap());
+            next = next.transform([&](const Duration delay) {
+                return std::max(Duration::zero(), delay - watch.elapsed());
+            });
         }
     }
 
@@ -36,7 +47,7 @@ namespace crystal::scheduler {
         std::erase_if(jobs_, std::not_fn(&Job::wait));
 
         for (auto& job : jobs_) {
-            *job.wait -= elapsed;
+            job.wait = Duration{std::saturating_sub(job.wait->count(), elapsed.count())};
         }
 
         jobs_.append_range(arrived_ | std::views::as_rvalue);

@@ -29,6 +29,7 @@ namespace crystal::gui {
 
     Context::~Context() {
         current.markup = unmarked;
+        input::reset_pending();
         input::enforced.with([](input::Claims& last) {
             last.clear();
             input::enforced_everything.store(false, std::memory_order_release);
@@ -49,7 +50,7 @@ namespace crystal::gui {
         io.AddFocusEvent(focused);
         io.AddMousePosEvent(cursor.x, cursor.y);
 
-        input::drain_pending(io);
+        input::drain_pending(io, focused);
 
         backend.begin_frame();
         ImGui::NewFrame();

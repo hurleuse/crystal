@@ -30,3 +30,9 @@ namespace crystal {
         return code < 0x10000uL ? std::format("{} ({})", message, code) : std::format("{} ({:#010x})", message, code);
     }
 }
+
+namespace crystal::reflect {
+    void invalid_enum_index(const std::size_t index, const std::size_t slots) {
+        panic("enum index {} is outside {} slots", index, slots);
+    }
+}

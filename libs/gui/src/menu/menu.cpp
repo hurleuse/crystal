@@ -69,12 +69,24 @@ namespace crystal::gui::menu {
         }
 
         void adjust(const Choice& choice, const int direction) {
+            const auto count = choice.options.size();
+            if (count == 0uz) {
+                return;
+            }
+
+            const auto index = choice.index.get();
+            if (index >= count) {
+                choice.index.set(direction < 0 ? count - 1uz : 0uz);
+
+                return;
+            }
+
             const Place current{
-                .cursor = choice.index.get(),
+                .cursor = index,
                 .first = 0uz,
             };
 
-            choice.index.set(moved(current, choice.options.size(), direction).cursor);
+            choice.index.set(moved(current, count, direction).cursor);
         }
 
         void select(const Action& action, State& state) {
@@ -147,9 +159,14 @@ namespace crystal::gui::menu {
                 return;
             }
 
-            chord.append_range(input::newly_pressed());
-
             if (std::ranges::all_of(chord, ImGui::IsKeyDown)) {
+                for (const auto key : input::newly_pressed()) {
+                    if (not std::ranges::contains(chord, key)
+                        and (chord.empty() or input::on_gamepad(chord.front()) == input::on_gamepad(key))) {
+                        chord.push_back(key);
+                    }
+                }
+
                 return;
             }
 

@@ -26,6 +26,15 @@ namespace crystal {
                 testing::expect(not imports.replacement("GetUserDefaultLangID"), "nothing for another import");
             }
 
+            static void a_replacement_owns_its_name() {
+                loader::Imports imports{};
+                std::string name{"TemporaryName"};
+                imports.replace(name, Imports::GetSystemDefaultLangID);
+                name.assign(name.size(), 'x');
+
+                testing::expect(imports.replacement("TemporaryName").has_value(), "an owned import name");
+            }
+
             [[=testing::Panics{"GetSystemDefaultLangID is replaced more than once"}]]
             static void a_second_replacement_of_an_import_panics() {
                 loader::Imports imports{};

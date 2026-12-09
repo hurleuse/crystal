@@ -21,12 +21,9 @@ namespace crystal {
             gui::host::Direct3D11 surface{window.handle(), true};
 
             [[nodiscard]] Image painted(const std::function_ref<void(const Canvas&)> paint) {
-                const gui::Frame frame{
-                    .size = {static_cast<float>(width), static_cast<float>(height)},
-                    .cursor = {},
-                    .focused = true,
-                    .step = 1.0f / 60.0f,
-                };
+                auto frame = window.frame();
+                frame.focused = true;
+                frame.step = 1.0f / 60.0f;
 
                 surface.begin(gui::theme::grey(0.0f));
 
@@ -156,18 +153,31 @@ namespace crystal {
 
             static void every_frame_of_a_resized_window_fills_it() {
                 Rig rig{};
-
-                ::SetWindowPos(rig.window.handle(), nullptr, 0, 0, 800, 600, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-
-                const auto image = rig.painted([](const Canvas& canvas) {
+                const auto fill = [](const Canvas& canvas) {
                     canvas.fill(everywhere, white);
-                });
+                };
+                const auto before = rig.painted(fill);
+                testing::expect_equal(light(before, before.width - 2uz, before.height - 2uz), 255);
+
+                checked<LastError>(
+                    ::SetWindowPos,
+                    rig.window.handle(),
+                    nullptr,
+                    0,
+                    0,
+                    800,
+                    600,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE
+                );
+                const auto image = rig.painted(fill);
 
                 RECT client{};
                 ::GetClientRect(rig.window.handle(), &client);
 
                 testing::expect_equal(image.width, static_cast<std::size_t>(client.right));
                 testing::expect_equal(image.height, static_cast<std::size_t>(client.bottom));
+                testing::expect(image.width > before.width and image.height > before.height, "a larger back buffer");
+                testing::expect_equal(light(image, image.width - 2uz, image.height - 2uz), 255);
             }
         };
     }

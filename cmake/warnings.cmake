@@ -16,12 +16,14 @@ target_compile_options(
         -Wnull-dereference
         -Wdouble-promotion
         -Wformat=2
+        -Wvla
         -Wduplicated-cond
         -Wduplicated-branches
         -Wlogical-op
         -Wuseless-cast
         -Wsuggest-override
         $<$<COMPILE_LANGUAGE:CXX>:-Woverloaded-virtual=2>
+        $<$<COMPILE_LANGUAGE:CXX>:-Wmismatched-tags>
 )
 
 target_link_options(

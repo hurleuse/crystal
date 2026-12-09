@@ -34,6 +34,54 @@ namespace crystal {
                 testing::expect(not files::read("nowhere.txt"), "no text");
                 testing::expect(files::listed("nowhere").empty(), "nothing listed");
             }
+
+            static void embedded_files_preserve_empty_and_utf8_contents_and_distinct_names() {
+                testing::expect_equal(files::read("assets/a-b.txt").value(), "");
+                testing::expect_equal(files::read("assets/a_b.txt").value(), "\xc3\xa9\n");
+            }
+
+            static void concurrent_saves_publish_complete_files() {
+                const std::string first(200000uz, 'a');
+                const std::string second(300000uz, 'b');
+                files::write("shared.txt", first);
+                std::jthread author{[&] {
+                    for (auto round = 0; round < 12; ++round) {
+                        files::write("shared.txt", second);
+                    }
+                }};
+                for (auto round = 0; round < 12; ++round) {
+                    const auto contents = files::read("shared.txt");
+                    testing::expect(contents == first or contents == second, "a complete version of the file");
+                    files::write("shared.txt", first);
+                }
+                author.join();
+
+                testing::expect_equal(files::listed("."), std::set<std::string>{"./shared.txt"});
+            }
+
+            static void a_replacement_leaves_open_readers_on_the_previous_file() {
+                const auto file = files::root() / "pinned.txt";
+                files::save(file, "before");
+                const auto handle = ::CreateFileW(
+                    file.c_str(),
+                    GENERIC_READ,
+                    FILE_SHARE_READ | FILE_SHARE_DELETE,
+                    nullptr,
+                    OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL,
+                    nullptr
+                );
+                testing::expect(handle != INVALID_HANDLE_VALUE, "an open reader");
+                const auto reader = unique_resource{handle, ::CloseHandle};
+
+                files::save(file, "after");
+                std::array<char, 10> buffer{};
+                DWORD read{};
+                checked<LastError>(::ReadFile, reader.get(), buffer.data(), DWORD{10}, &read, nullptr);
+
+                testing::expect_equal(std::string_view{buffer.data(), read}, "before");
+                testing::expect_equal(files::read("pinned.txt"), "after");
+            }
         };
     }
 }

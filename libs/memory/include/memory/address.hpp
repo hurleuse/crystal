@@ -37,8 +37,10 @@ namespace crystal::memory {
             return address.as<T*>();
         }
 
-        decltype(auto) operator()(auto&&... args) const {
-            return std::invoke(get(), std::forward<decltype(args)>(args)...);
+        template<typename... Args>
+            requires std::invocable<T*, Args...>
+        decltype(auto) operator()(Args&&... args) const noexcept(std::is_nothrow_invocable_v<T*, Args...>) {
+            return std::invoke(get(), std::forward<Args>(args)...);
         }
     };
 

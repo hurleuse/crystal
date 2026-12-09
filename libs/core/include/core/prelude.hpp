@@ -8,6 +8,7 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <climits>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +28,7 @@
 #include <numbers>
 #include <optional>
 #include <ranges>
+#include <numeric>
 #include <set>
 #include <span>
 #include <string>

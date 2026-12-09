@@ -1,33 +1,114 @@
-#include <fstream>
-
 namespace crystal::files {
     namespace {
+        constexpr auto chunk_size = 64u * 1024u;
+
+        struct CloseFile {
+            void operator()(const HANDLE file) const noexcept {
+                ::CloseHandle(file);
+            }
+        };
+
+        DWORD publish(const HANDLE handle, const std::filesystem::path& absolute) {
+            const auto& name = absolute.native();
+            const auto name_bytes = (name.size() + 1uz) * sizeof(wchar_t);
+            constexpr auto name_offset = offsetof(FILE_RENAME_INFO, FileName);
+            FILE_RENAME_INFO info{};
+            info.Flags = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+            info.FileNameLength = static_cast<DWORD>(name_bytes - sizeof(wchar_t));
+
+            std::vector<std::byte> buffer(std::max(sizeof(info), name_offset + name_bytes));
+            std::memcpy(buffer.data(), &info, sizeof(info));
+            std::memcpy(buffer.data() + name_offset, name.c_str(), name_bytes);
+
+            if (::SetFileInformationByHandle(handle, FileRenameInfoEx, buffer.data(), static_cast<DWORD>(buffer.size()))) {
+                return ERROR_SUCCESS;
+            }
+
+            return ::GetLastError();
+        }
+
         std::optional<std::string_view> built_in(const std::filesystem::path& relative) {
-            const auto found = std::ranges::find(embedded, relative.generic_string(), &Embedded::path);
+            const auto found = std::ranges::find(embedded, relative.lexically_normal().generic_string(), &Embedded::path);
 
             return found != embedded.end() ? std::optional{found->text} : std::nullopt;
         }
     }
 
     void save(const std::filesystem::path& file, const std::string_view bytes) {
-        auto staged = file;
-        staged += ".tmp";
-        std::error_code failed{};
-
-        // A folder that cannot be made shows as a file that cannot be opened.
-        std::filesystem::create_directories(file.parent_path(), failed);
-        std::ofstream stream{staged, std::ios::binary};
-        stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        stream.close();
-        failed.clear();
-
-        if (not stream.fail()) {
-            std::filesystem::rename(staged, file, failed);
+        std::error_code error{};
+        const auto absolute = std::filesystem::absolute(file, error);
+        if (error) {
+            panic("cannot write {}: {}", narrow(file.native()), error.message());
         }
 
-        if (stream.fail() or failed) {
-            panic("cannot write {}", narrow(file.native()));
+        const auto parent = absolute.parent_path();
+        std::filesystem::create_directories(parent, error);
+        if (error) {
+            panic("cannot write {}: {}", narrow(file.native()), error.message());
         }
+
+        static std::atomic<std::uint64_t> sequence{};
+        std::filesystem::path staged{};
+        HANDLE handle{};
+        while (true) {
+            const auto serial = sequence.fetch_add(1u, std::memory_order_relaxed);
+            staged = parent / std::format(".crystal-{}-{}.tmp", ::GetCurrentProcessId(), serial);
+            if (::CompareStringOrdinal(staged.c_str(), -1, absolute.c_str(), -1, TRUE) == CSTR_EQUAL) {
+                continue;
+            }
+
+            handle = ::CreateFileW(
+                staged.c_str(),
+                GENERIC_WRITE | DELETE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                nullptr,
+                CREATE_NEW,
+                FILE_ATTRIBUTE_NORMAL,
+                nullptr
+            );
+            if (handle != INVALID_HANDLE_VALUE) {
+                break;
+            }
+
+            const auto reason = ::GetLastError();
+            if (reason != ERROR_FILE_EXISTS) {
+                panic("cannot write {}: {}", narrow(file.native()), system_message(reason));
+            }
+        }
+
+        scope_exit discard{[&] noexcept { ::DeleteFileW(staged.c_str()); }};
+        auto stream = unique_resource{handle, CloseFile{}};
+        const auto fail = [&](const std::string_view reason) {
+            stream.reset();
+            ::DeleteFileW(staged.c_str());
+            panic("cannot write {}: {}", narrow(file.native()), reason);
+        };
+
+        for (auto remaining = bytes; not remaining.empty();) {
+            const auto size = static_cast<DWORD>(std::min(remaining.size(), std::size_t{chunk_size}));
+            DWORD written{};
+            if (not ::WriteFile(stream.get(), remaining.data(), size, &written, nullptr)) {
+                fail(system_message(::GetLastError()));
+            }
+
+            if (written == 0u) {
+                fail("no progress");
+            }
+
+            remaining.remove_prefix(written);
+        }
+
+        if (const auto reason = publish(stream.get(), absolute); reason != ERROR_SUCCESS) {
+            if (not one_of(reason, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED, ERROR_INVALID_FUNCTION)) {
+                fail(system_message(reason));
+            }
+
+            stream.reset();
+            if (not ::MoveFileExW(staged.c_str(), absolute.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+                fail(system_message(::GetLastError()));
+            }
+        }
+        discard.release();
     }
 
     const std::filesystem::path& root() {
@@ -46,13 +127,40 @@ namespace crystal::files {
     }
 
     std::optional<std::string> read(const std::filesystem::path& relative) {
-        if (std::ifstream file{root() / relative, std::ios::binary}) {
-            return std::string{std::istreambuf_iterator{file}, {}};
+        const auto path = root() / relative;
+        const auto handle = ::CreateFileW(
+            path.c_str(),
+            GENERIC_READ,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            nullptr,
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL,
+            nullptr
+        );
+        if (handle == INVALID_HANDLE_VALUE) {
+            const auto error = ::GetLastError();
+            if (not one_of(error, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND)) {
+                panic("cannot read {}: {}", narrow(path.native()), system_message(error));
+            }
+
+            return built_in(relative).transform([](const std::string_view text) {
+                return std::string{text};
+            });
         }
 
-        return built_in(relative).transform([](const std::string_view text) {
-            return std::string{text};
-        });
+        const auto file = unique_resource{handle, CloseFile{}};
+        std::array<char, chunk_size> buffer;
+        std::string contents{};
+        DWORD read{};
+        do {
+            if (not ::ReadFile(file.get(), buffer.data(), chunk_size, &read, nullptr)) {
+                panic("cannot read {}: {}", narrow(path.native()), system_message(::GetLastError()));
+            }
+
+            contents.append(buffer.data(), read);
+        } while (read != 0u);
+
+        return contents;
     }
 
     void write(const std::filesystem::path& relative, const std::string_view text) {

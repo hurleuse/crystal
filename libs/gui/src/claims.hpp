@@ -79,5 +79,6 @@ namespace crystal::gui::input {
     // Input for the next frame.
     inline Mailbox<Event> pending{};
 
-    void drain_pending(ImGuiIO& io);
+    void drain_pending(ImGuiIO& io, bool focused);
+    void reset_pending();
 }

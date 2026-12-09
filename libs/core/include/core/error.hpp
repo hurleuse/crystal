@@ -12,14 +12,22 @@ namespace crystal {
 
     template<typename T>
     [[nodiscard]] std::string described(const T& value) {
+        if constexpr (std::is_pointer_v<T>) {
+            if (value == nullptr) {
+                return "0x0";
+            }
+        }
+
         if constexpr (std::convertible_to<const T&, std::wstring_view>) {
             return formatted("'{}'", narrow(value));
         } else if constexpr (std::convertible_to<const T&, std::string_view>) {
             return formatted("'{}'", std::string_view{value});
         } else if constexpr (std::is_pointer_v<T>) {
             return formatted("{:#x}", std::bit_cast<std::uintptr_t>(value));
-        } else {
+        } else if constexpr (std::formattable<T, char>) {
             return formatted("{}", value);
+        } else {
+            return std::string{std::meta::display_string_of(^^T)};
         }
     }
 
@@ -49,21 +57,24 @@ namespace crystal {
 
             if constexpr (requires { result.error().type; }) {
                 return formatted("{}", result.error().type);
-            } else {
+            } else if constexpr (requires { result.error(); }) {
                 return formatted("{}", result.error());
+            } else {
+                return "no value";
             }
         }
 
-        [[nodiscard]] static constexpr auto unwrap(auto&& result) {
+        static constexpr auto unwrap(auto&& result) {
             return *std::forward<decltype(result)>(result);
         }
     };
 
     template<typename C = Engaged, typename T, typename... Args>
+        requires (sizeof...(Args) == 0uz or std::invocable<T, Args...>)
     auto checked(T&& target, Args&&... arguments) {
         auto&& result = [&] -> decltype(auto) {
-            if constexpr (std::invocable<T, Args&...>) {
-                return std::invoke(std::forward<T>(target), arguments...);
+            if constexpr (std::invocable<T, Args...>) {
+                return std::invoke(std::forward<T>(target), std::forward<Args>(arguments)...);
             } else {
                 return std::forward<T>(target);
             }

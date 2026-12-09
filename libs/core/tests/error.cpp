@@ -8,6 +8,15 @@ namespace crystal {
 
                 testing::expect_equal(*checked<NonNull>(&value), 7);
                 testing::expect_equal(checked(std::expected<int, std::string>{3}), 3);
+                testing::expect_equal(checked(std::optional{4}), 4);
+                checked(std::expected<void, std::string>{});
+
+                const auto consume = [](std::unique_ptr<int> owned) { return std::optional{*owned}; };
+                testing::expect_equal(checked(consume, std::make_unique<int>(9)), 9);
+            }
+
+            [[=testing::Panics{"no value"}]] static void an_empty_optional_fails_the_engaged_check() {
+                checked(std::optional<int>{});
             }
 
             [[=testing::Panics{"LastError check failed for (0x0)"}]] static void a_failed_check_panics_with_its_arguments() {

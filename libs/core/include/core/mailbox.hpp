@@ -27,6 +27,11 @@ namespace crystal {
             return out;
         }
 
+        void clear() {
+            const std::scoped_lock _{mutex_};
+            items_.clear();
+        }
+
         void await(const std::optional<std::chrono::nanoseconds> patience, std::vector<T>& out) {
             out.clear();
 

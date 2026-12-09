@@ -40,6 +40,29 @@ namespace crystal {
         }
 
         struct Menu : testing::Suite<Menu> {
+            static void a_choice_recovers_an_unknown_value_and_accepts_an_empty_list() {
+                int value{99};
+                const std::array options{Option<int>{1, "First"}, Option<int>{2, "Second"}};
+                Shown shown{{
+                    {"Choice", choice(bound(value), options)},
+                    {"Empty", choice(bound(value), std::array<Option<int>, 0>{})},
+                }};
+                shown.stage.press(ImGuiKey_Insert);
+                shown.stage.press(ImGuiKey_RightArrow);
+                testing::expect_equal(value, 1);
+                shown.stage.press(ImGuiKey_DownArrow);
+                shown.stage.press(ImGuiKey_RightArrow);
+                testing::expect_equal(value, 1);
+            }
+
+            static void duplicate_prefix_tree_names_yield_one_row() {
+                const std::array names{std::string{"a_b"}, std::string{"a_b"}};
+                const auto rows = prefix_tree(names, [](const std::string&) {});
+
+                testing::expect_equal(rows.size(), 1uz);
+                testing::expect_equal(rows.front().label, "a_b");
+            }
+
             static void the_toggle_key_opens_the_menu_as_glass_over_a_capture() {
                 Shown shown{{{"Row", Action{[] {}}}}};
 

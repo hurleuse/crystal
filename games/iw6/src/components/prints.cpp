@@ -9,30 +9,19 @@ namespace crystal {
         void append(std::string_view text) {
             thread_local std::string pending{};
 
-            if (pending.empty()) {
-                for (auto end = text.find('\n'); end != std::string_view::npos; end = text.find('\n')) {
-                    log::write(Severity, text.substr(0uz, end));
-                    text.remove_prefix(end + 1uz);
+            while (const auto line = split_once(text, '\n')) {
+                if (pending.empty()) {
+                    log::write(Severity, line->first);
+                } else {
+                    pending.append(line->first);
+                    log::write(Severity, pending);
+                    pending.clear();
                 }
-
-                if (not text.empty()) {
-                    pending.assign(text);
-                }
-
-                return;
+                text = line->second;
             }
 
-            pending += text;
-
-            std::size_t start{};
-
-            for (auto end = pending.find('\n'); end != std::string::npos; end = pending.find('\n', start)) {
-                log::write(Severity, std::string_view{pending}.substr(start, end - start));
-                start = end + 1uz;
-            }
-
-            if (start != 0uz) {
-                pending.erase(0uz, start);
+            if (not text.empty()) {
+                pending.append(text);
             }
         }
 

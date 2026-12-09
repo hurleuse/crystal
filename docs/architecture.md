@@ -38,16 +38,25 @@ its tests from `tests/`. A third-party dependency is a module under `cmake/depen
 includes: what only one game needs is fetched only when that game is configured, and nothing is built for a target
 that does not need it. Executables are linked with `ld.lld`, which the configure step asks for.
 
+Configuration compiles a C++26 probe for reflection, expansion statements and `std::inplace_vector`.
 First-party C++ targets use GCC reflection and allow 67,108,864 operations per constant evaluation. Set
 `-DCRYSTAL_CONSTEXPR_OPS_LIMIT=<number>` at configure time to adjust the budget for large reflected tables.
 
-`core/cstring_view.hpp` provides narrow and wide views of null-terminated text. A suffix keeps its terminator.
+`core/cstring_view.hpp` provides null-terminated text views for the five standard character types, with
+P3655R6-style `_csv` literals under `crystal::literals`. A suffix keeps its terminator.
 A counted slice returns an ordinary string view. Use `from_terminated` to check a buffer including its final NUL,
 and `static_copy` to give text computed at compile time static storage. Sized input preserves embedded NULs.
 Use `first_piece().c_str()` to pass the prefix to a C API or `has_nulls()` to reject truncation.
+`terminated()` includes the final NUL, while range iteration ends before it.
 
-`core/scope.hpp` exposes the Library Fundamentals TS scope guards and `ScopedValue` for temporarily replacing
-a variable. A moved `scope_exit` transfers its cleanup, and `release()` cancels it.
+`core/ranges.hpp` provides `take_prefix` for consuming a bounded span. `core/bytes.hpp` builds endian-aware
+`read_word` and `write_word` on it. A transfer that does not fit leaves the span and its storage untouched.
+
+`core/scope.hpp` exposes the Library Fundamentals TS scope guards and resource owner.
+`ScopedValue` temporarily replaces variables that can be moved and restored without throwing.
+File saves publish complete contents with a same-directory rename. Where Windows supports POSIX rename semantics,
+readers with an open handle can finish reading the previous version after a replacement. On other filesystems,
+the fallback rename can fail while a reader holds the destination open.
 
 ## Adding a game
 

@@ -14,3 +14,4 @@ quit cleanly.
   an earlier hook crashed the game inside the protected section, so the component leaves game code alone. At
   `post_start` it deletes a marker whose process is gone, which is the No answer: the engine finds no marker, writes
   its own id and starts. A marker naming a running copy of the game stays, so the one-instance check still works.
+  The mod reads the marker as one little-endian Windows process ID and leaves a short marker to the stock check.

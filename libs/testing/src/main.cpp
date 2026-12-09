@@ -38,7 +38,7 @@ namespace crystal::testing {
         [[nodiscard]] bool panics_alone(const Listed& listed) {
             const auto self = Module::self().path();
             const auto output = std::filesystem::temp_directory_path()
-                / formatted("{}.{}.txt", narrow(self.stem().native()), listed.name);
+                / formatted("{}.{}.{}.txt", narrow(self.stem().native()), ::GetCurrentProcessId(), listed.name);
             const auto command = formatted(
                 "\"\"{}\" --unguarded {} >\"{}\" 2>&1\"",
                 narrow(self.native()),

@@ -213,12 +213,13 @@ def print_pseudocode(dump, args, entry, address):
 
     head = f"; FUNC {owner(dump, entry).start:x} ".encode()
     with dump.listing("ship_pseudocode.txt") as file:
-        lines = list(itertools.dropwhile(lambda text: not text.startswith(head), file))
-        if not lines:
+        lines = itertools.dropwhile(lambda text: not text.startswith(head), file)
+        header = next(lines, None)
+        if header is None:
             print(f"{entry.name}: no pseudocode\n")
             return
-        body = list(itertools.takewhile(lambda text: not text.startswith(b"; FUNC "), lines[1:]))
-        show([lines[0], *body], args.max_lines or FUNCTION_LINES)
+        body = itertools.takewhile(lambda text: not text.startswith(b"; FUNC "), lines)
+        show([header, *body], args.max_lines or FUNCTION_LINES)
 
 
 def print_location(dump, args, entry, address):

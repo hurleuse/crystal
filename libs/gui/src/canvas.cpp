@@ -41,6 +41,10 @@ namespace crystal::gui {
         }
 
         [[nodiscard]] float advance(const std::string_view part, const Font font, const float pixels) {
+            if (part.empty()) {
+                return 0.0f;
+            }
+
             constexpr auto unbounded = std::numeric_limits<float>::max();
 
             return theme::face(font)->CalcTextSizeA(pixels, unbounded, 0.0f, part.data(), part.data() + part.size()).x;
@@ -157,6 +161,10 @@ namespace crystal::gui {
 
         current.markup(line, [&](const Run& run) {
             const auto& [own, part] = run;
+            if (part.empty()) {
+                return;
+            }
+
             list->AddText(face, pixels, pen, packed(own.value_or(color)), part.data(), part.data() + part.size());
             pen.x += advance(part, font, pixels);
         });

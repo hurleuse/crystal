@@ -156,7 +156,7 @@ namespace crystal::gui::menu {
         return {
             .index = {
                 .get = [get = std::move(value.get), items] {
-                    return (items | index_of(get())).value();
+                    return (items | index_of(get())).value_or(items.size());
                 },
                 .set = [set = std::move(value.set), items = std::move(items)](const std::size_t index) {
                     set(items[index]);

@@ -1,3 +1,4 @@
+// allow crash-only: observing a scope_fail guard requires catching the test exception.
 namespace crystal {
     namespace {
         constinit int depth{};
@@ -20,6 +21,16 @@ namespace crystal {
         }());
 
         struct Helpers : testing::Suite<Helpers> {
+            [[=testing::Panics{"enum index 1 is outside 1 slots"}]]
+            static void an_out_of_bounds_enum_array_key_panics() {
+                enum class Key {
+                    first,
+                };
+                const reflect::EnumArray<Key, int> array{};
+
+                testing::expect_equal(array[Key{1}], 0);
+            }
+
             static void a_scope_exit_runs_once_after_transfer_and_can_be_released() {
                 int calls{};
                 {
@@ -30,6 +41,26 @@ namespace crystal {
                 }
 
                 testing::expect_equal(calls, 1);
+            }
+
+            static void success_and_failure_guards_run_on_their_respective_paths() {
+                int successes{};
+                int failures{};
+                const auto guard = [&](const bool fail) {
+                    const scope_success success{[&] noexcept { ++successes; }};
+                    const scope_fail failure{[&] noexcept { ++failures; }};
+                    if (fail) {
+                        throw 1;
+                    }
+                };
+
+                guard(false);
+                try {
+                    guard(true);
+                } catch (int) {
+                    testing::expect_equal(successes, 1);
+                    testing::expect_equal(failures, 1);
+                }
             }
 
             static void a_value_equal_to_the_original_is_erased_and_another_is_kept() {

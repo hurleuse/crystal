@@ -3,16 +3,19 @@
 namespace crystal {
     namespace {
         [[nodiscard]] bool runs_host(const DWORD process) {
-            const std::unique_ptr<void, decltype(&::CloseHandle)> handle{
+            const auto handle = make_unique_resource_checked(
                 ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, process),
-                ::CloseHandle,
-            };
+                nullptr,
+                ::CloseHandle
+            );
+            if (handle.get() == nullptr) {
+                return false;
+            }
 
             auto image = std::wstring(UNICODE_STRING_MAX_CHARS, L'\0');
             auto size = static_cast<DWORD>(image.size());
 
-            return handle != nullptr
-                and ::WaitForSingleObject(handle.get(), 0) == WAIT_TIMEOUT
+            return ::WaitForSingleObject(handle.get(), 0) == WAIT_TIMEOUT
                 and ::QueryFullProcessImageNameW(handle.get(), 0, image.data(), &size)
                 and std::filesystem::path{std::wstring_view{image.data(), size}}.filename()
                     == Module::self().path().filename();
@@ -23,12 +26,13 @@ namespace crystal {
         void remove_stale_marker() {
             std::filesystem::path marker{L"__"};
             marker += Module::self().path().stem();
-            DWORD owner{};
-            const bool read{
-                std::ifstream{marker, std::ios::binary}.read(reinterpret_cast<char*>(&owner), sizeof(owner))
-            };
+            std::array<char, sizeof(DWORD)> bytes{};
+            if (not std::ifstream{marker, std::ios::binary}.read(bytes.data(), sizeof(DWORD))) {
+                return;
+            }
 
-            if (read and not runs_host(owner)) {
+            std::span<const std::byte> unread = std::as_bytes(std::span{bytes});
+            if (not runs_host(*read_word<DWORD>(unread))) {
                 std::filesystem::remove(marker);
             }
         }

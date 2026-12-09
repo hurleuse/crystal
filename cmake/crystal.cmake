@@ -117,10 +117,17 @@ function(crystal_executable target)
         )
     endif()
 
+    set(index 0)
     foreach(file IN LISTS embedded_files)
-        string(MAKE_C_IDENTIFIER ${file} name)
-        string(APPEND embedded_arrays "        constexpr char ${name}[] = {\n#embed \"${file}\"\n        };\n\n")
-        string(APPEND embedded_rows "            Embedded{\"${file}\", {${name}, sizeof ${name}}},\n")
+        set(name "asset_${index}")
+        string(APPEND embedded_arrays
+            "        constexpr unsigned char ${name}_bytes[] = {\n"
+            "#embed \"${file}\" suffix(,)\n"
+            "            0\n        };\n"
+            "        constexpr auto ${name} = std::bit_cast<std::array<char, sizeof ${name}_bytes>>(${name}_bytes);\n\n"
+        )
+        string(APPEND embedded_rows "            Embedded{\"${file}\", {${name}.data(), ${name}.size() - 1}},\n")
+        math(EXPR index "${index} + 1")
     endforeach()
 
     list(LENGTH embedded_files embedded_count)

@@ -297,7 +297,11 @@ namespace crystal::gui::d3d11 {
         Ptr<ID3DDeviceContextState> previous{};
 
         gpu.context->SwapDeviceContextState(gpu.isolated.get(), std::out_ptr(previous));
-        const scope_exit restore{[&] noexcept { gpu.context->SwapDeviceContextState(previous.get(), nullptr); }};
+        const scope_exit restore{[&] noexcept {
+            // The isolated state must release the back buffer before ResizeBuffers can run.
+            gpu.immediate.OMSetRenderTargets(0u, nullptr, nullptr);
+            gpu.context->SwapDeviceContextState(previous.get(), nullptr);
+        }};
         gpu.immediate.OMSetRenderTargets(1u, &target, nullptr);
         ImGui_ImplDX11_RenderDrawData(&frame);
     }

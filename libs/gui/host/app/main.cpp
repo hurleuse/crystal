@@ -54,9 +54,13 @@ namespace crystal::gui::host {
             }
 
             if (flag == "--size") {
-                const auto cross = value.find('x');
-                const auto width = number(value.substr(0uz, cross));
-                const auto height = number(value.substr(std::min(cross, value.size() - 1uz) + 1uz));
+                const auto dimensions = split_once(value, 'x');
+                if (not dimensions) {
+                    return false;
+                }
+
+                const auto width = number(dimensions->first);
+                const auto height = number(dimensions->second);
                 options.width = width.value_or(options.width);
                 options.height = height.value_or(options.height);
 

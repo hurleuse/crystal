@@ -138,7 +138,7 @@ namespace crystal::loader {
         Imports imports,
         void (*const loaded)()
     ) {
-        const auto asked = imports.names() | std::ranges::to<std::vector<std::string_view>>();
+        const auto requested = std::ranges::distance(imports.names());
 
         // These two stand in for functions of the C runtime, which not every game imports.
         ::_initialize_onexit_table(&game_exit_handlers);
@@ -158,7 +158,7 @@ namespace crystal::loader {
         const auto replaced = bind_imports(game, imports);
 
         // A replacement the mod asked for and the game never calls would be dead code that reads like a fix.
-        const auto unbound = asked
+        const auto unbound = imports.names() | std::views::take(requested)
             | std::views::filter([&replaced](const std::string_view name) {
                 return not std::ranges::binary_search(replaced, name);
             })

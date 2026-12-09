@@ -1,5 +1,10 @@
 namespace crystal {
     namespace {
+        using namespace literals;
+
+        static_assert("a\0b"_csv.size() == 3uz and "a\0b"_csv.first_piece() == "a");
+        static_assert(u8"x"_csv[1] == u8'\0' and u"x"_csv[1] == u'\0' and U"x"_csv[1] == U'\0');
+        static_assert(L"x"_csv[1] == L'\0');
         static_assert(std::ranges::contiguous_range<CStringView> and std::ranges::borrowed_range<CStringView>);
         static_assert(std::ranges::view<CStringView> and std::is_trivially_copyable_v<CStringView>);
         static_assert(not std::constructible_from<CStringView, std::string_view>);
@@ -10,6 +15,8 @@ namespace crystal {
         static_assert(CStringView{}.empty() and *CStringView{}.c_str() == '\0');
         constexpr auto saved = CStringView::static_copy(std::string{"a generated "} + "string");
         static_assert(saved == "a generated string" and saved.data()[saved.size()] == '\0');
+        static_assert(saved[saved.size()] == '\0' and saved.at(saved.size()) == '\0');
+        static_assert(saved.terminated().size() == saved.size() + 1uz);
         static_assert(std::same_as<decltype(CStringView{}.substr(0uz, 1uz)), std::string_view>);
         template<typename Buffer>
         concept CanViewBuffer = requires(Buffer&& buffer) { CStringView::from_terminated(std::forward<Buffer>(buffer)); };

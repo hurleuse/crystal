@@ -4,6 +4,7 @@
 namespace crystal::gui::input {
     namespace {
         constexpr auto modifiers = 4;
+        std::array<bool, modifiers * 2> modifier_keys{};
 
         static_assert(ImGuiKey_RightSuper - ImGuiKey_LeftCtrl == modifiers * 2 - 1);
         static_assert(ImGuiMod_Super == ImGuiMod_Ctrl << (ImGuiKey_LeftSuper - ImGuiKey_LeftCtrl));
@@ -26,9 +27,12 @@ namespace crystal::gui::input {
             }
 
             if (between(event.key, ImGuiKey_LeftCtrl, ImGuiKey_RightSuper)) {
+                const auto side = static_cast<std::size_t>(event.key - ImGuiKey_LeftCtrl);
+                const auto modifier = side % modifiers;
+                modifier_keys[side] = event.down;
                 io.AddKeyEvent(
-                    static_cast<Key>(ImGuiMod_Ctrl << ((event.key - ImGuiKey_LeftCtrl) % modifiers)),
-                    event.down
+                    static_cast<Key>(ImGuiMod_Ctrl << modifier),
+                    modifier_keys[modifier] or modifier_keys[modifier + modifiers]
                 );
             }
 
@@ -169,7 +173,18 @@ namespace crystal::gui::input {
         pending.post(CharEvent{.unit = unit});
     }
 
-    void drain_pending(ImGuiIO& io) {
+    void reset_pending() {
+        modifier_keys.fill(false);
+        pending.clear();
+    }
+
+    void drain_pending(ImGuiIO& io, const bool focused) {
+        if (not focused) {
+            reset_pending();
+
+            return;
+        }
+
         static std::vector<Event> events{};
         pending.collect(events);
 
