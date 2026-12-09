@@ -100,7 +100,7 @@ namespace crystal {
                     return 1;
                 }
 
-                static void client_scr_get_name(game::Gclient* const client, const game::ClientFields*) {
+                static void client_scr_get_name(const game::Gclient* const client, const game::ClientFields*) {
                     const auto& holder = client->sess.cs;
                     std::array<char, tagged_capacity> buffer{};
                     game::scr_add_string(tagged_into(holder, holder.name, buffer).c_str());

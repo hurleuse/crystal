@@ -147,7 +147,7 @@ namespace crystal::gui::host {
             const auto shown = surface(options.backend, window.handle(), options.warp);
             Scene scene{saved ? *saved : defaults};
 
-            for (auto index = 0; window.pump() and index != options.frames.value_or(-1); ++index) {
+            for (auto index = 0; Window::pump() and index != options.frames.value_or(-1); ++index) {
                 auto frame = window.frame();
 
                 if (frame.size.x <= 0.0f or frame.size.y <= 0.0f) {

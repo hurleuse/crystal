@@ -9,7 +9,7 @@ namespace crystal::gui::host {
     namespace {
         constexpr auto* class_name = L"crystal_gui_host";
 
-        LRESULT CALLBACK handle_message(const HWND window, const UINT message, const WPARAM first, const LPARAM second) {
+        LRESULT CALLBACK handle_message(HWND window, const UINT message, const WPARAM first, const LPARAM second) {
             if (::ImGui_ImplWin32_WndProcHandler(window, message, first, second) != 0) {
                 return 1;
             }
@@ -77,7 +77,7 @@ namespace crystal::gui::host {
         RECT client{};
         POINT cursor{};
 
-        ::GetClientRect(handle_, &client);
+        checked<LastError>(::GetClientRect(handle_, &client));
         ::GetCursorPos(&cursor);
         ::ScreenToClient(handle_, &cursor);
 

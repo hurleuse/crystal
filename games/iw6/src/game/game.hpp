@@ -757,7 +757,7 @@ namespace crystal::game {
     inline constexpr Symbol<void(Gentity*, const float*, const float*)> client_spawn{0x1403CDFB0};
     inline constexpr Symbol<void(Gentity*, Usercmd*)> client_think_real{0x1403C9540};
     inline constexpr Call client_think_real_pmove{0x1403C9A7E, pmove};
-    inline constexpr Symbol<void(Gclient*, const ClientFields*)> client_scr_get_name{0x1403CD8B0};
+    inline constexpr Symbol<void(const Gclient*, const ClientFields*)> client_scr_get_name{0x1403CD8B0};
     inline constexpr Symbol<void(std::int32_t)> client_userinfo_changed{0x1403CE530};
     inline constexpr Symbol<void(ScrEntref)> player_cmd_set_rank{0x1403D7250};
     inline constexpr Symbol<void(ScrEntref)> player_cmd_suicide{0x1403D6240};

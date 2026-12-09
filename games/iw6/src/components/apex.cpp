@@ -33,7 +33,7 @@ namespace crystal {
                                 instance = nullptr;
                             }
 
-                            std::atomic_ref{*game::apex_core_active_count.get()}.fetch_sub(1);
+                            std::ignore = std::atomic_ref{*game::apex_core_active_count.get()}.fetch_sub(1);
                         }
                     }
 

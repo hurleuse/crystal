@@ -15,7 +15,7 @@ namespace crystal::gui::host {
         [[nodiscard]] Frame frame() const;
 
         // Handles the messages that arrived; false once the window was closed.
-        [[nodiscard]] bool pump();
+        [[nodiscard]] static bool pump();
 
     private:
         HWND handle_;

@@ -184,7 +184,7 @@ namespace crystal {
                     [](const Value& held) {
                         return std::get<double>(held) != 0.0;
                     },
-                    [](Value, const bool on) {
+                    [](const Value&, const bool on) {
                         return Value{on ? 1.0 : 0.0};
                     }
                 )};
@@ -225,7 +225,7 @@ namespace crystal {
                         [](const Value& held) {
                             return static_cast<float>(std::get<double>(held));
                         },
-                        [base, range](Value, const float next) {
+                        [base, range](const Value&, const float next) {
                             const auto exact = std::integral<T> ? std::round(double{next}) : double{next};
 
                             return Value{std::abs(exact - base) < double{range.step} / 2.0 ? base : exact};

@@ -26,7 +26,7 @@ namespace crystal::gui::menu {
         [[nodiscard]] Route route(const State& state) {
             Route path{};
 
-            for (const auto& level : state.trail | std::views::take(path.capacity())) {
+            for (const auto& level : state.trail | std::views::take(Route::capacity())) {
                 path.push_back(level.place.cursor);
             }
 

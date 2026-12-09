@@ -95,10 +95,11 @@ namespace crystal::gui::input {
     }
 
     std::inplace_vector<Key, 16> newly_pressed() {
-        std::inplace_vector<Key, 16> keys{};
+        using Keys = std::inplace_vector<Key, 16>;
+        Keys keys{};
 
         for (const auto key : key_span(ImGuiKey_NamedKey_BEGIN, ImGuiKey_MouseLeft)) {
-            if (ImGui::IsKeyPressed(key, false) and keys.size() < keys.capacity()) {
+            if (ImGui::IsKeyPressed(key, false) and keys.size() < Keys::capacity()) {
                 keys.push_back(key);
             }
         }
@@ -107,10 +108,11 @@ namespace crystal::gui::input {
     }
 
     std::inplace_vector<char, 32> typed() {
-        std::inplace_vector<char, 32> text{};
+        using Text = std::inplace_vector<char, 32>;
+        Text text{};
 
         for (const auto unit : ImGui::GetIO().InputQueueCharacters) {
-            if (between(unit, ' ', '~') and text.size() < text.capacity()) {
+            if (between(unit, ' ', '~') and text.size() < Text::capacity()) {
                 text.push_back(static_cast<char>(unit));
             }
         }

@@ -804,7 +804,7 @@ namespace crystal::gui {
             });
         }
 
-        void draw_command_hints(const Painter& painter, const SuggestionCache& cache) const {
+        static void draw_command_hints(const Painter& painter, const SuggestionCache& cache) {
             if (cache.dvar_info) {
                 std::ignore = painter.draw_dvar_details(*cache.dvar_info);
 
@@ -814,7 +814,7 @@ namespace crystal::gui {
             painter.draw_match_list(cache.result);
         }
 
-        void draw_argument_hints(const Painter& painter, const SuggestionCache& cache) const {
+        static void draw_argument_hints(const Painter& painter, const SuggestionCache& cache) {
             const auto& result = cache.result;
             auto offset_y = 0.0f;
 

@@ -55,7 +55,8 @@ namespace crystal {
         }
 
         void paint_stripes(const Canvas& canvas) {
-            for (auto x = 0.0f; x < 1920.0f; x += 48.0f) {
+            for (auto column_x = 0; column_x < 1920; column_x += 48) {
+                const auto x = static_cast<float>(column_x);
                 canvas.fill({{{x, 0.0f}, {24.0f, 1080.0f}}, 0.0f}, white);
             }
         }

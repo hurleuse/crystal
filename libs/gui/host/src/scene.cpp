@@ -176,7 +176,8 @@ namespace crystal::gui::host {
                     .color = theme::grey(1.0f, 0.8f),
                 };
 
-                for (auto y = 20.0f; y < size.y; y += 60.0f) {
+                for (auto row_y = 20; static_cast<float>(row_y) < size.y; row_y += 60) {
+                    const auto y = static_cast<float>(row_y);
                     canvas.text({std::fmod(y * 3.0f, 200.0f) - 200.0f, y}, line, label);
                 }
             }

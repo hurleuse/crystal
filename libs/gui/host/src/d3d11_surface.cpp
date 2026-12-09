@@ -2,10 +2,10 @@
 #include "gui/host/d3d11.hpp"
 
 namespace crystal::gui::host {
-    Direct3D11::Direct3D11(const HWND window, const bool software)
+    Direct3D11::Direct3D11(HWND window, const bool software)
         : window_{window}, gpu_{gpu_on(window, software)}, backend_{*gpu_.device, *gpu_.context} {}
 
-    Direct3D11::Gpu Direct3D11::gpu_on(const HWND window, const bool software) {
+    Direct3D11::Gpu Direct3D11::gpu_on(HWND window, const bool software) {
         DXGI_SWAP_CHAIN_DESC description{};
         description.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         description.SampleDesc.Count = 1u;
@@ -46,8 +46,8 @@ namespace crystal::gui::host {
         RECT client{};
         DXGI_SWAP_CHAIN_DESC current{};
 
-        ::GetClientRect(window_, &client);
-        gpu_.swap_chain->GetDesc(&current);
+        checked<LastError>(::GetClientRect(window_, &client));
+        checked<HResult>(gpu_.swap_chain->GetDesc(&current));
 
         const auto width = static_cast<UINT>(client.right);
         const auto height = static_cast<UINT>(client.bottom);

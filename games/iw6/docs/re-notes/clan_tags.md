@@ -21,7 +21,8 @@ profile setting `clanPrefix`, set from Customize Appearance > Clan Tag.
   `CL_GetClientName*` functions (`CG_Obituary` and the overhead names), `LUI_PushPlayerName` (`0x1402239D0`,
   every LUI `Game.GetPlayerName` and `GetPlayerScoreInfo` name: killfeed, scoreboard, killcam), `ClientScr_GetName`
   (`0x1403CD8B0`, script `player.name`) and the entity case of `Scr_ConstructMessageString` (`iprintln` with a
-  player), where `rbx` holds the entity at the `va("%s^7", name)` call (`0x1404130CB`). Xbox writes `[TAG]Name`,
+  player). On PC, `ClientScr_GetName` only adds the name offset to its client pointer and tail-calls `Scr_AddString`.
+  In `Scr_ConstructMessageString`, `rbx` holds the entity at the `va("%s^7", name)` call (`0x1404130CB`). Xbox writes `[TAG]Name`,
   or `[^3TAG^7]Name` for an elite tag; the C functions reset to the colour their caller passes.
 - **Some LUI only splits or strips the tag on console.** The killcam and spectator playercards move a leading `[...]`
   to their clan tag line, and the score list (tags under seven characters) and splash cards drop it, each behind
