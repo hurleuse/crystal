@@ -1,8 +1,8 @@
 # Weapons
 
 `games/iw6/src/components/weapons.cpp` adds the Weapons menu and keeps its settings in `Settings::weapons`: the
-`Handling` toggles for every weapon and per variant, and shax per variant (with its optional prior anim), keyed by the
-complete weapon name with camo and reticle cleared (`iw6_ak12_mp_eotech_gl`);
+`Handling` toggles for every weapon and per variant, and shax (with its optional prior anim) and animation mirroring
+per variant, keyed by the complete weapon name with camo and reticle cleared (`iw6_ak12_mp_eotech_gl`);
 `games/iw6/src/components/weapon_handling.cpp` acts on them, and `games/iw6/embedded/custom_scripts/weapons.gsc`
 takes, drops and gives weapons on the script side. A per-variant toggle applies to the weapon whose anim it changes:
 the dropped one for a drop, the raised one for a raise.
@@ -140,6 +140,31 @@ the dropped one for a drop, the raised one for a raise.
   `numframes / framerate`) and is 0 for single-pose anims such as most idles.
 - **Most weapons share the knife, mantle and slide anims** (`viewmodel_knife_melee_*`, `viewmodel_mp_mantle_*`,
   `viewmodel_microtar_slide_*`), so every weapon lists them.
+- **The evaluated viewmodel tree identifies the animation on screen.** `CG_UpdateViewWeaponAnim` runs before
+  `CG_AddViewWeapon` (`0x1402EA850`). Each hand's `XAnimTree` holds a root info index at +8. The PC `XAnimInfo` pool
+  (`0x147A146A0`) uses 64-byte nodes with the next sibling at +12, first child at +14, animation index at +18, and
+  current weight at +52. The heaviest root child among slots 1 to 89 supplies the primary animation, including the
+  sliding path in `WeaponRunXModelAnims` that sets its goal weight directly and the replacement animations from Shax.
+  ADS and procedural layers are combined with that primary animation. In an akimbo pair, a selected primary animation
+  on either hand mirrors the full first-person viewmodel.
+- **The engine derives a separate projection for depth-hacked surfaces.** `CG_AddViewWeapon` submits the hands and
+  weapon surfaces with this flag when `viewModelHacks` is enabled. `R_ChangeDepthHackNearClip` updates the flag at
+  `GfxCmdBufSourceState` +0x2C30 and invalidates the projection and its dependent matrices each time it changes.
+  `R_DeriveProjectionMatrix` writes the row-vector projection at +0x100. Its depth-hack branch at `0x140663061`
+  is a mid hook because `R_DeriveViewProjectionMatrix` keeps `rcx` and `r8` live across the original call. A function
+  detour clobbered those registers and made the stock viewmodel invisible even in Off mode. Negating the first column
+  reflects those surfaces horizontally while keeping their depth. The derived matrix is used for the corresponding
+  view and world-to-clip matrices. At `R_DrawIndexedPrimitive` (`0x1406636C0`), the cull state can be swapped for that
+  draw using the engine's rasterizer table (`0x14801E880`). Its low two index bits are the cull mode, with front and
+  back at 2 and 3. The draw restores the original rasterizer so the engine's state cache stays valid.
+- **Render workers draw from the submitted frame's backend data.** `R_ToggleSmpFrame` (`0x14064F870`, name from Xbox)
+  alternates between two backend buffers at `0x14804CE00` and `0x148691E80`. `R_DrawCall` (`0x140663460`) gives its
+  callback a command buffer context with the backend data at source +0x2698. Mirroring follows that frame's buffer,
+  since the client can already be evaluating a different animation when a worker records the draw call.
+- **Mirroring was checked with the M27-IAR with VMR Sight on Prison Break.** All put the gun and hands on the left.
+  Selecting Idle put them on the left at rest. With only Reload selected, the gun fired from the right, reloaded on
+  the left, and returned to the right. Switching to the Kastet kept its stock viewmodel. The test log recorded the
+  reload and weapon switch commands without render errors.
 - **`G_FireGrenade` (`0x1403E9BF0`: parent, start, velocity, weapon, rotate, fuse) is the throw.**
   `Weapon_Throw_Grenade` calls it with the weapon's `stateTimers.fuseTime` (offset 1168 of `WeaponDef`), and it
   notifies `grenade_fire` on the parent with the weapon name and the grenade, like a throw. The `fire_grenade` builtin

@@ -125,6 +125,56 @@ namespace crystal {
             return gui::menu::marked(cut, std::move(options));
         }
 
+        [[nodiscard]] std::vector<gui::menu::Row> mirror_rows(const game::Weapon weapon, const std::string& name) {
+            using Mirror = Settings::AnimationMirror;
+            auto mode = preference<^^Settings::Variant::animation_mirror, ^^Mirror::mode>(name);
+            const auto selected = mode.get() == Mirror::Mode::selected;
+            std::vector<gui::menu::Row> rows{};
+            rows.emplace_back("Mode", gui::menu::choice(std::move(mode)));
+
+            if (not selected) {
+                return rows;
+            }
+
+            game::PlayerWeaponAnimArrays normal{};
+            game::PlayerWeaponAnimArrays left{};
+            game::bg_build_weapon_anim_arrays(weapon, false, normal.normal_anim_array, normal.alt_anim_array);
+            game::bg_build_weapon_anim_arrays(weapon, true, left.normal_anim_array, left.alt_anim_array);
+
+            const auto base_animations = reflect::enumerators<WeapAnimFiles>
+                | std::views::drop(1)
+                | std::views::take(std::to_underlying(WeapAnimFiles::ads_up) - 1);
+
+            for (const auto animation : base_animations) {
+                const auto index = std::to_underlying(animation);
+
+                if (normal.normal_anim_array[index] or normal.alt_anim_array[index]
+                    or left.normal_anim_array[index] or left.alt_anim_array[index]) {
+                    rows.emplace_back(titled(reflect::enum_name(animation).value()), gui::menu::Toggle{.state = {
+                        .get = [name, animation] {
+                            const auto& [weapons] = settings<Settings::Weapons>();
+                            const auto entry = lookup(weapons.variants, name);
+
+                            return entry and std::ranges::contains(entry->animation_mirror.selected, animation);
+                        },
+                        .set = [name, animation](const bool enabled) {
+                            edit_settings([&](Settings::Weapons& weapons) {
+                                auto& choices = weapons.variants[name].animation_mirror.selected;
+
+                                if (not enabled) {
+                                    std::erase(choices, animation);
+                                } else if (not std::ranges::contains(choices, animation)) {
+                                    choices.push_back(animation);
+                                }
+                            });
+                        },
+                    }});
+                }
+            }
+
+            return rows;
+        }
+
         [[nodiscard]] std::vector<gui::menu::Row> cut_rows(
             const std::string_view title,
             const std::string_view leading,
@@ -425,6 +475,9 @@ namespace crystal {
             gui::menu::caption<^^Settings::Variant::ads_on_fire>(),
             gui::menu::Toggle{.state = preference<^^Settings::Variant::ads_on_fire>(name)}
         );
+        rows.push_back(gui::menu::submenu("Mirror Animations", [weapon, name] {
+            return mirror_rows(weapon, name);
+        }));
 
         rows.append_range(
             cut_rows("Shax", "reload", gui::menu::adapted<std::optional<Settings::Cut>>(

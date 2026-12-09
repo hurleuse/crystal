@@ -277,10 +277,22 @@ namespace crystal {
             bool instaswaps;
         };
 
+        struct AnimationMirror {
+            enum class Mode {
+                off,
+                all,
+                selected,
+            };
+
+            Mode mode = Mode::off;
+            std::vector<game::WeapAnimFiles> selected;
+        };
+
         struct Variant {
             Handling handling;
             [[=gui::menu::Caption{"ADS On Fire"}]] bool ads_on_fire;
             std::optional<Shax> shax;
+            AnimationMirror animation_mirror;
         };
 
         struct EquipmentAnimations {

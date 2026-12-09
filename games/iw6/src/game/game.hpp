@@ -2,6 +2,7 @@
 
 #include "game/structs/assets.hpp"
 #include "game/structs/client.hpp"
+#include "game/structs/render.hpp"
 #include "game/structs/server.hpp"
 #include "game/structs/shared.hpp"
 
@@ -677,6 +678,7 @@ namespace crystal::game {
     inline constexpr Symbol<bool(LocalClientNum)> cg_is_player_reloading{0x1402EEDF0};
     inline constexpr Symbol<Pmove> cg_pmove{0x141AFADC0};
     inline constexpr Symbol<bool(LocalClientNum, Weapon, std::int32_t)> cg_select_weapon{0x1402EFF60};
+    inline constexpr Symbol<void(LocalClientNum)> cg_add_view_weapon{0x1402EA850};
     inline constexpr Symbol<WeaponHand> cg_view_model_hand{0x141AF5650};
     inline constexpr Symbol<
         void(LocalClientNum, Weapon, PlayerHandIndex, WeapAnimFiles, WeapAnimFiles, float)
@@ -685,6 +687,27 @@ namespace crystal::game {
         weapon_run_x_model_anims{0x1402F8A20};
     inline constexpr Symbol<float(const XAnimTree*, std::uint32_t)> x_anim_get_time{0x140557910};
     inline constexpr Symbol<void(XAnimTree*, std::uint32_t, float)> x_anim_set_time{0x140559610};
+    inline constexpr Symbol<const XAnimInfo> x_anim_info{0x147A146A0};
+    inline constexpr Symbol<PlayerHandIndex(const PlayerState*)> bg_player_last_weapon_hand_for_view_weapon{0x140287FA0};
+
+    inline constexpr Symbol<const GfxBackEndData* const> front_end_data_out{0x14804CD80};
+    inline constexpr Symbol<const GfxBackEndData> gfx_back_end_frame_a{0x14804CE00};
+    inline constexpr Symbol<const GfxBackEndData> gfx_back_end_frame_b{0x148691E80};
+    inline constexpr Symbol<ID3D11RasterizerState* const[32]> gfx_rasterizer_states{0x14801E880};
+    inline constexpr Symbol<const GfxBackEndData*()> r_toggle_smp_frame{0x14064F870};
+    inline constexpr Mid<GfxCmdBufSourceState*> r_derive_projection_matrix_depth_hack{
+        .address = 0x140663061,
+        .operands = {&Registers::rcx},
+    };
+    inline constexpr Symbol<std::int32_t(
+        GfxDrawCallback*,
+        const void*,
+        GfxCmdBufSourceState*,
+        const GfxSceneDef*,
+        const GfxViewParms*,
+        GfxDrawCallOutput*
+    )> r_draw_call{0x140663460};
+    inline constexpr Symbol<void(GfxCmdBufState*, const GfxDrawPrimArgs*)> r_draw_indexed_primitive{0x1406636C0};
 
     inline constexpr Symbol<void(std::int32_t, std::int32_t)> cl_char_event{0x140306710};
     inline constexpr Symbol<Usercmd*(Usercmd*, LocalClientNum)> cl_create_cmd{0x140305DB0};

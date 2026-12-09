@@ -234,6 +234,22 @@ namespace crystal::game {
         XAnimEntry entries[1];
     };
 
+    struct XAnimTree {
+        XAnim* anims;
+        std::uint16_t children;
+    };
+
+    struct XAnimInfo {
+        std::byte unknown_0[12];
+        std::uint16_t next;
+        std::uint16_t children;
+        std::byte unknown_10[2];
+        std::uint16_t anim_index;
+        std::byte unknown_14[32];
+        float weight;
+        std::byte unknown_38[8];
+    };
+
     struct WeaponXAnim {
         XAnim xanim;
         XAnimEntry entries[124];
@@ -1268,6 +1284,8 @@ namespace crystal::game {
     static_assert(sizeof(XAnimParent) == 4 and offsetof(XAnimParent, children) == 2);
     static_assert(sizeof(XAnimEntry) == 16 and offsetof(XAnimEntry, parent) == 2);
     static_assert(sizeof(XAnim) == 24 and offsetof(XAnim, entries) == 8);
+    static_assert(offsetof(XAnimTree, children) == 8);
+    static_assert(sizeof(XAnimInfo) == 64 and offsetof(XAnimInfo, weight) == 52);
     static_assert(sizeof(WeaponXAnim) == 2008 and offsetof(WeaponXAnim, entries) == 24);
     static_assert(sizeof(WeaponHand) == 32 and offsetof(WeaponHand, has_anim_tree) == 28);
     static_assert(sizeof(ClientPlayerWeaponInfo) == 10080 and offsetof(ClientPlayerWeaponInfo, anims_turret) == 8072);
