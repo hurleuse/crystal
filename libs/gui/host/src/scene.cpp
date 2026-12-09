@@ -183,13 +183,11 @@ namespace crystal::gui::host {
 
             std::array<char, 128> toggle_buffer{};
             std::array<char, 160> hint_buffer{};
-            const auto [hint_end, _] = std::format_to_n(
-                hint_buffer.data(),
-                hint_buffer.size(),
+            const auto hint = format_into(
+                hint_buffer,
                 "{}  opens the menu",
                 input::describe(toggle, toggle_buffer)
             );
-            const std::string_view hint{hint_buffer.data(), hint_end};
             const Label label{
                 .font = Font::geist,
                 .size = 20.0f,

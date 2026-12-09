@@ -37,265 +37,71 @@ namespace crystal {
             });
         }
 
-        struct KeyRun {
-            game::KeyNum first;
-            Key key;
-            std::int32_t count = 1;
-        };
-
-        constexpr auto key_runs = [] {
+        constexpr auto keys = [] {
             using enum game::KeyNum;
 
-            return std::to_array<KeyRun>({
-                {
-                    .first = button_a,
-                    .key = ImGuiKey_GamepadFaceDown,
-                },
-                {
-                    .first = button_b,
-                    .key = ImGuiKey_GamepadFaceRight,
-                },
-                {
-                    .first = button_x,
-                    .key = ImGuiKey_GamepadFaceLeft,
-                },
-                {
-                    .first = button_y,
-                    .key = ImGuiKey_GamepadFaceUp,
-                },
-                {
-                    .first = button_lshldr,
-                    .key = ImGuiKey_GamepadL1,
-                    .count = 2,
-                },
-                {
-                    .first = tab,
-                    .key = ImGuiKey_Tab,
-                },
-                {
-                    .first = enter,
-                    .key = ImGuiKey_Enter,
-                },
-                {
-                    .first = button_start,
-                    .key = ImGuiKey_GamepadStart,
-                    .count = 2,
-                },
-                {
-                    .first = button_lstick,
-                    .key = ImGuiKey_GamepadL3,
-                    .count = 2,
-                },
-                {
-                    .first = button_ltrig,
-                    .key = ImGuiKey_GamepadL2,
-                    .count = 2,
-                },
-                {
-                    .first = dpad_up,
-                    .key = ImGuiKey_GamepadDpadUp,
-                    .count = 2,
-                },
-                {
-                    .first = dpad_left,
-                    .key = ImGuiKey_GamepadDpadLeft,
-                    .count = 2,
-                },
-                {
-                    .first = escape,
-                    .key = ImGuiKey_Escape,
-                },
-                {
-                    .first = apad_up,
-                    .key = ImGuiKey_GamepadLStickUp,
-                    .count = 2,
-                },
-                {
-                    .first = apad_left,
-                    .key = ImGuiKey_GamepadLStickLeft,
-                    .count = 2,
-                },
-                {
-                    .first = space,
-                    .key = ImGuiKey_Space,
-                },
-                {
-                    .first = game::KeyNum{'\''},
-                    .key = ImGuiKey_Apostrophe,
-                },
-                {
-                    .first = game::KeyNum{','},
-                    .key = ImGuiKey_Comma,
-                    .count = 4,
-                },
-                {
-                    .first = game::KeyNum{'0'},
-                    .key = ImGuiKey_0,
-                    .count = 10,
-                },
-                {
-                    .first = game::KeyNum{';'},
-                    .key = ImGuiKey_Semicolon,
-                },
-                {
-                    .first = game::KeyNum{'='},
-                    .key = ImGuiKey_Equal,
-                },
-                {
-                    .first = game::KeyNum{'['},
-                    .key = ImGuiKey_LeftBracket,
-                    .count = 3,
-                },
-                {
-                    .first = game::KeyNum{'`'},
-                    .key = ImGuiKey_GraveAccent,
-                },
-                {
-                    .first = game::KeyNum{'a'},
-                    .key = ImGuiKey_A,
-                    .count = 26,
-                },
-                {
-                    .first = game::KeyNum{'~'},
-                    .key = ImGuiKey_GraveAccent,
-                },
-                {
-                    .first = backspace,
-                    .key = ImGuiKey_Backspace,
-                },
-                {
-                    .first = command,
-                    .key = ImGuiKey_LeftSuper,
-                },
-                {
-                    .first = capslock,
-                    .key = ImGuiKey_CapsLock,
-                },
-                {
-                    .first = pause,
-                    .key = ImGuiKey_Pause,
-                },
-                {
-                    .first = up_arrow,
-                    .key = ImGuiKey_UpArrow,
-                    .count = 2,
-                },
-                {
-                    .first = left_arrow,
-                    .key = ImGuiKey_LeftArrow,
-                    .count = 2,
-                },
-                {
-                    .first = alt,
-                    .key = ImGuiKey_LeftAlt,
-                },
-                {
-                    .first = ctrl,
-                    .key = ImGuiKey_LeftCtrl,
-                },
-                {
-                    .first = shift,
-                    .key = ImGuiKey_LeftShift,
-                },
-                {
-                    .first = ins,
-                    .key = ImGuiKey_Insert,
-                    .count = 2,
-                },
-                {
-                    .first = pgdn,
-                    .key = ImGuiKey_PageDown,
-                },
-                {
-                    .first = pgup,
-                    .key = ImGuiKey_PageUp,
-                },
-                {
-                    .first = home,
-                    .key = ImGuiKey_Home,
-                    .count = 2,
-                },
-                {
-                    .first = f1,
-                    .key = ImGuiKey_F1,
-                    .count = 12,
-                },
-                {
-                    .first = kp_home,
-                    .key = ImGuiKey_Keypad7,
-                    .count = 3,
-                },
-                {
-                    .first = kp_left_arrow,
-                    .key = ImGuiKey_Keypad4,
-                    .count = 3,
-                },
-                {
-                    .first = kp_end,
-                    .key = ImGuiKey_Keypad1,
-                    .count = 3,
-                },
-                {
-                    .first = kp_enter,
-                    .key = ImGuiKey_KeypadEnter,
-                },
-                {
-                    .first = kp_ins,
-                    .key = ImGuiKey_Keypad0,
-                },
-                {
-                    .first = kp_del,
-                    .key = ImGuiKey_KeypadDecimal,
-                },
-                {
-                    .first = kp_slash,
-                    .key = ImGuiKey_KeypadDivide,
-                },
-                {
-                    .first = kp_minus,
-                    .key = ImGuiKey_KeypadSubtract,
-                },
-                {
-                    .first = kp_plus,
-                    .key = ImGuiKey_KeypadAdd,
-                },
-                {
-                    .first = kp_numlock,
-                    .key = ImGuiKey_NumLock,
-                },
-                {
-                    .first = kp_star,
-                    .key = ImGuiKey_KeypadMultiply,
-                },
-                {
-                    .first = kp_equals,
-                    .key = ImGuiKey_KeypadEqual,
-                },
-                {
-                    .first = mouse_1,
-                    .key = ImGuiKey_MouseLeft,
-                    .count = 5,
-                },
-                {
-                    .first = mouse_wheel_down,
-                    .key = ImGuiKey_MouseWheelY,
-                },
-                {
-                    .first = mouse_wheel_up,
-                    .key = ImGuiKey_MouseWheelY,
-                },
-            });
-        }();
-
-        constexpr auto keys = [] {
             std::array<Key, keys::count> table{};
-
-            for (const auto& [first, key, count] : key_runs) {
+            const auto map = [&](const game::KeyNum first, const Key key, const int count = 1) {
                 std::ranges::copy(
                     gui::input::key_span(key, static_cast<Key>(key + count)),
                     table.begin() + static_cast<std::ptrdiff_t>(keys::slot(first))
                 );
-            }
+            };
+
+            map(button_a, ImGuiKey_GamepadFaceDown);
+            map(button_b, ImGuiKey_GamepadFaceRight);
+            map(button_x, ImGuiKey_GamepadFaceLeft);
+            map(button_y, ImGuiKey_GamepadFaceUp);
+            map(button_lshldr, ImGuiKey_GamepadL1, 2);
+            map(tab, ImGuiKey_Tab);
+            map(enter, ImGuiKey_Enter);
+            map(button_start, ImGuiKey_GamepadStart, 2);
+            map(button_lstick, ImGuiKey_GamepadL3, 2);
+            map(button_ltrig, ImGuiKey_GamepadL2, 2);
+            map(dpad_up, ImGuiKey_GamepadDpadUp, 2);
+            map(dpad_left, ImGuiKey_GamepadDpadLeft, 2);
+            map(escape, ImGuiKey_Escape);
+            map(apad_up, ImGuiKey_GamepadLStickUp, 2);
+            map(apad_left, ImGuiKey_GamepadLStickLeft, 2);
+            map(space, ImGuiKey_Space);
+            map(game::KeyNum{'\''}, ImGuiKey_Apostrophe);
+            map(game::KeyNum{','}, ImGuiKey_Comma, 4);
+            map(game::KeyNum{'0'}, ImGuiKey_0, 10);
+            map(game::KeyNum{';'}, ImGuiKey_Semicolon);
+            map(game::KeyNum{'='}, ImGuiKey_Equal);
+            map(game::KeyNum{'['}, ImGuiKey_LeftBracket, 3);
+            map(game::KeyNum{'`'}, ImGuiKey_GraveAccent);
+            map(game::KeyNum{'a'}, ImGuiKey_A, 26);
+            map(game::KeyNum{'~'}, ImGuiKey_GraveAccent);
+            map(backspace, ImGuiKey_Backspace);
+            map(command, ImGuiKey_LeftSuper);
+            map(capslock, ImGuiKey_CapsLock);
+            map(pause, ImGuiKey_Pause);
+            map(up_arrow, ImGuiKey_UpArrow, 2);
+            map(left_arrow, ImGuiKey_LeftArrow, 2);
+            map(alt, ImGuiKey_LeftAlt);
+            map(ctrl, ImGuiKey_LeftCtrl);
+            map(shift, ImGuiKey_LeftShift);
+            map(ins, ImGuiKey_Insert, 2);
+            map(pgdn, ImGuiKey_PageDown);
+            map(pgup, ImGuiKey_PageUp);
+            map(home, ImGuiKey_Home, 2);
+            map(f1, ImGuiKey_F1, 12);
+            map(kp_home, ImGuiKey_Keypad7, 3);
+            map(kp_left_arrow, ImGuiKey_Keypad4, 3);
+            map(kp_end, ImGuiKey_Keypad1, 3);
+            map(kp_enter, ImGuiKey_KeypadEnter);
+            map(kp_ins, ImGuiKey_Keypad0);
+            map(kp_del, ImGuiKey_KeypadDecimal);
+            map(kp_slash, ImGuiKey_KeypadDivide);
+            map(kp_minus, ImGuiKey_KeypadSubtract);
+            map(kp_plus, ImGuiKey_KeypadAdd);
+            map(kp_numlock, ImGuiKey_NumLock);
+            map(kp_star, ImGuiKey_KeypadMultiply);
+            map(kp_equals, ImGuiKey_KeypadEqual);
+            map(mouse_1, ImGuiKey_MouseLeft, 5);
+            map(mouse_wheel_down, ImGuiKey_MouseWheelY);
+            map(mouse_wheel_up, ImGuiKey_MouseWheelY);
 
             return table;
         }();

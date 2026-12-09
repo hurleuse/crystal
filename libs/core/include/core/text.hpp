@@ -38,31 +38,20 @@ namespace crystal {
     ) {
         std::string result{};
         result.reserve(identifier.size());
-        std::size_t index{};
 
-        for (const auto part : identifier | std::views::split('_')) {
+        for (const auto part : identifier | std::views::split('_') | std::views::filter(std::not_fn(std::ranges::empty))) {
             const std::string_view word{part};
-
-            if (word.empty()) {
-                continue;
-            }
-
-            if (index != 0uz) {
-                result.push_back(' ');
-            }
-
-            const auto start = result.size();
-            result.append(word);
-
-            const auto minor = index != 0uz
+            const auto first = result.empty();
+            const auto minor = not first
                 and one_of(word, "a", "an", "and", "at", "for", "in", "of", "on", "the", "to");
             const auto raised = std::ranges::contains(acronyms, word) ? word.size() : minor ? 0uz : 1uz;
 
-            for (const auto offset : std::views::iota(0uz, raised)) {
-                result[start + offset] = ascii_upper(result[start + offset]);
+            if (not first) {
+                result.push_back(' ');
             }
 
-            ++index;
+            std::ranges::transform(word.substr(0uz, raised), std::back_inserter(result), ascii_upper);
+            result.append(word.substr(raised));
         }
 
         return result;
@@ -78,6 +67,17 @@ namespace crystal {
         result.append(line.substr(0uz, limit)).append("...");
 
         return result;
+    }
+
+    template<typename... Args>
+    [[nodiscard]] std::string_view format_into(
+        const std::span<char> buffer,
+        const std::format_string<Args...> pattern,
+        Args&&... args
+    ) {
+        const auto end = std::format_to_n(buffer.data(), std::ssize(buffer), pattern, std::forward<Args>(args)...).out;
+
+        return {buffer.data(), end};
     }
 
     constexpr CStringView copy_terminated(const std::span<char> buffer, const std::string_view text) {

@@ -100,15 +100,23 @@ namespace crystal::gui::menu {
         ~Row();
     };
 
-    template<std::predicate Check>
-    [[nodiscard]] Source available(Check check, std::string missing, Source source) {
-        return [check = std::move(check), missing = std::move(missing), source = std::move(source)] {
-            return check()
-                ? source()
-                : Page{
+    template<typename Find, typename Build>
+    [[nodiscard]] Source available(Find find, std::string missing, Build build) {
+        return [find = std::move(find), missing = std::move(missing), build = std::move(build)] -> Page {
+            const auto found = find();
+
+            if (not found) {
+                return {
                     .title = missing,
                     .rows = {},
                 };
+            }
+
+            if constexpr (std::invocable<const Build&>) {
+                return build();
+            } else {
+                return build(*found);
+            }
         };
     }
 
@@ -117,51 +125,16 @@ namespace crystal::gui::menu {
     template<typename Find, typename Build>
     [[nodiscard]] Row submenu(std::string title, Find find, Build build, std::string missing) {
         if constexpr (std::invocable<const Build&>) {
-            return {
-                title,
-                Submenu{
-                    .open = [
-                        title = std::move(title),
-                        find = std::move(find),
-                        build = std::move(build),
-                        missing = std::move(missing)
-                    ] -> Page {
-                        if (not find()) {
-                            return {
-                                .title = missing,
-                                .rows = {},
-                            };
-                        }
-
-                        return {
-                            .title = title,
-                            .rows = build(),
-                        };
-                    }
-                },
+            auto page = [title, build = std::move(build)] -> Page {
+                return {
+                    .title = title,
+                    .rows = build(),
+                };
             };
+
+            return {std::move(title), Submenu{.open = available(std::move(find), std::move(missing), std::move(page))}};
         } else {
-            return {
-                std::move(title),
-                Submenu{
-                    .open = [
-                        find = std::move(find),
-                        build = std::move(build),
-                        missing = std::move(missing)
-                    ] -> Page {
-                        const auto found = find();
-
-                        if (not found) {
-                            return {
-                                .title = missing,
-                                .rows = {},
-                            };
-                        }
-
-                        return build(*found);
-                    }
-                },
-            };
+            return {std::move(title), Submenu{.open = available(std::move(find), std::move(missing), std::move(build))}};
         }
     }
 

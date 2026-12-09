@@ -37,6 +37,7 @@ namespace crystal::scheduler {
             std::uint64_t generation;
         };
 
+        void post(Task task, Duration delay, std::optional<Duration> period, const Scope& scope);
         std::optional<Duration> advance(Duration elapsed);
 
         Mailbox<Job> posted_;

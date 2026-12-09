@@ -3,15 +3,20 @@
 #include "gui/input.hpp"
 
 namespace crystal::gui::input {
-    using ClaimedChord = std::inplace_vector<Key, 8>;
-
     struct Claims {
         bool everything;
-        std::vector<ClaimedChord> chords;
+        std::vector<Key> keys;
+        std::vector<std::size_t> chord_sizes;
+
+        constexpr void add(const std::span<const Key> chord) {
+            keys.append_range(chord);
+            chord_sizes.push_back(chord.size());
+        }
 
         void clear() {
             everything = false;
-            chords.clear();
+            keys.clear();
+            chord_sizes.clear();
         }
     };
 
@@ -31,33 +36,40 @@ namespace crystal::gui::input {
     using Event = std::variant<KeyEvent, WheelEvent, CharEvent>;
 
     [[nodiscard]] constexpr bool withholds(const Claims& claimed, const Key key, const std::span<const Key> held) {
-        return claimed.everything or std::ranges::any_of(claimed.chords, [&](const ClaimedChord& chord) {
-            return std::ranges::contains(chord, key) and std::ranges::all_of(chord, [&](const Key part) {
+        if (claimed.everything) {
+            return true;
+        }
+
+        std::span remaining{claimed.keys};
+
+        for (const auto size : claimed.chord_sizes) {
+            const auto chord = remaining.first(size);
+
+            if (std::ranges::contains(chord, key) and std::ranges::all_of(chord, [&](const Key part) {
                 return std::ranges::contains(held, part);
-            });
-        });
+            })) {
+                return true;
+            }
+
+            remaining = remaining.subspan(size);
+        }
+
+        return false;
     }
 
-    static_assert([](const Claims& chorded) {
-        const std::array both{ImGuiKey_GamepadL2, ImGuiKey_GamepadR3};
+    static_assert([] {
+        constexpr std::array chord{
+            ImGuiKey_A, ImGuiKey_B, ImGuiKey_C, ImGuiKey_D, ImGuiKey_E, ImGuiKey_F, ImGuiKey_G, ImGuiKey_H, ImGuiKey_I,
+        };
+        Claims claimed{};
+        claimed.add(chord);
+        claimed.add(std::array{ImGuiKey_Insert});
 
-        return withholds(chorded, ImGuiKey_GamepadR3, both)
-            and not withholds(chorded, ImGuiKey_GamepadR3, std::span{both}.last(1uz))
-            and not withholds(chorded, ImGuiKey_A, both)
-            and withholds(chorded, ImGuiKey_Insert, std::array{ImGuiKey_Insert});
-    }({
-        .everything = false,
-        .chords = {ClaimedChord{ImGuiKey_GamepadL2, ImGuiKey_GamepadR3}, ClaimedChord{ImGuiKey_Insert}},
-    }));
-
-    static_assert(withholds(
-        {
-            .everything = true,
-            .chords = {},
-        },
-        ImGuiKey_A,
-        {}
-    ));
+        return withholds(claimed, ImGuiKey_I, chord)
+            and not withholds(claimed, ImGuiKey_A, std::span{chord}.first<8>())
+            and not withholds(claimed, ImGuiKey_Insert, chord)
+            and withholds(claimed, ImGuiKey_Insert, std::array{ImGuiKey_Insert});
+    }());
 
     // What the frame being painted claims, and what the last frame claimed, for the threads that feed input.
     inline Claims claims{};

@@ -87,6 +87,16 @@ namespace crystal::gui::menu {
             };
         }
 
+        [[nodiscard]] constexpr Rounded rounded(const ImVec2 size, const float radius) {
+            return {
+                .area = {
+                    .position = {},
+                    .size = size,
+                },
+                .radius = radius,
+            };
+        }
+
         void paint(const Canvas& canvas, const std::string_view line, const Brush& brush, const float size = row_text) {
             const auto& [font, ink, accent, mode] = brush;
             const Label label{
@@ -119,13 +129,7 @@ namespace crystal::gui::menu {
 
         void paint(const Canvas& canvas, const Toggle& toggle, const Brush&) {
             const auto box = canvas.moved({-box_size, -box_size / 2.0f});
-            const Rounded area{
-                .area = {
-                    .position = {},
-                    .size = {box_size, box_size},
-                },
-                .radius = 3.0f,
-            };
+            constexpr auto area = rounded({box_size, box_size}, 3.0f);
 
             box.fill(area, theme::grey(1.0f, 0.08f));
             box.outline(area, theme::grey(1.0f, 0.24f));
@@ -148,38 +152,17 @@ namespace crystal::gui::menu {
             const auto bar = canvas.moved({-bar_size.x, -bar_size.y / 2.0f});
             const auto capsule = bar_size.y / 2.0f;
 
-            const Rounded track{
-                .area = {
-                    .position = {},
-                    .size = bar_size,
-                },
-                .radius = capsule,
-            };
-            const Rounded progress{
-                .area = {
-                    .position = {},
-                    .size = {bar_size.x * filled, bar_size.y},
-                },
-                .radius = capsule,
-            };
-
-            bar.fill(track, theme::grey(1.0f, 0.14f));
-            bar.fill(progress, brush.accent);
+            bar.fill(rounded(bar_size, capsule), theme::grey(1.0f, 0.14f));
+            bar.fill(rounded({bar_size.x * filled, bar_size.y}, capsule), brush.accent);
 
             std::array<char, 32> buffer{};
-            const auto [end, _] = std::format_to_n(buffer.data(), buffer.size(), "{:.{}f}", current, decimals);
-            paint(bar.moved({-padding, bar_size.y / 2.0f}), {buffer.data(), end}, brush, small_text);
+            const auto caption = format_into(buffer, "{:.{}f}", current, decimals);
+            paint(bar.moved({-padding, bar_size.y / 2.0f}), caption, brush, small_text);
         }
 
         void paint(const Canvas& canvas, const Choice& choice, const Brush& brush) {
             std::array<char, 128> buffer{};
-            const auto [end, _] = std::format_to_n(
-                buffer.data(),
-                buffer.size(),
-                "< {} >",
-                choice.options[choice.index.get()]
-            );
-            paint(canvas, {buffer.data(), end}, brush);
+            paint(canvas, format_into(buffer, "< {} >", choice.options[choice.index.get()]), brush);
         }
 
         void paint(const Canvas& canvas, const Keys& keys, const Brush& brush) {
@@ -205,13 +188,7 @@ namespace crystal::gui::menu {
             const auto& [x, y, size, rounding, color, font, animated] = style;
             const auto middle = title_height / 2.0f;
             const auto hug = scroller(0.0f).grown(padding);
-            const Rounded bar{
-                .area = {
-                    .position = {},
-                    .size = {width, list_top + row_height / 2.0f},
-                },
-                .radius = static_cast<float>(rounding),
-            };
+            const auto bar = rounded({width, list_top + row_height / 2.0f}, static_cast<float>(rounding));
             const Rect body{
                 .position = {0.0f, title_height},
                 .size = {width, height - title_height},
@@ -235,14 +212,7 @@ namespace crystal::gui::menu {
             }
 
             std::array<char, 32> position_buffer{};
-            const auto [position_end, _] = std::format_to_n(
-                position_buffer.data(),
-                position_buffer.size(),
-                "{}/{}",
-                place.cursor + 1uz,
-                rows.size()
-            );
-            const std::string_view position{position_buffer.data(), position_end};
+            const auto position = format_into(position_buffer, "{}/{}", place.cursor + 1uz, rows.size());
             const auto resting = static_cast<float>(place.first);
             const auto scrolled = canvas.drifted({0.0f, (resting - state.first) * row_pitch});
 
@@ -310,26 +280,8 @@ namespace crystal::gui::menu {
         const auto note = surface.moved({0.0f, rest}).drifted({0.0f, drop * state.presence - rest}).faded(remaining);
 
         const auto panes = std::to_array<std::pair<Canvas, Rounded>>({
-            {
-                panel,
-                {
-                    .area = {
-                        .position = {},
-                        .size = {width, height},
-                    },
-                    .radius = radius,
-                },
-            },
-            {
-                note,
-                {
-                    .area = {
-                        .position = {},
-                        .size = {width, toast_height},
-                    },
-                    .radius = radius,
-                },
-            },
+            {panel, rounded({width, height}, radius)},
+            {note, rounded({width, toast_height}, radius)},
         });
 
         auto shown = panes | std::views::filter([](const auto& pane) {

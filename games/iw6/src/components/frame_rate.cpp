@@ -35,8 +35,7 @@ namespace crystal {
                 const auto canvas = gui::Canvas::screen();
                 const ImVec2 corner{io.DisplaySize.x / canvas.scale - margin.x, margin.y};
                 std::array<char, 16> buffer{};
-                const auto [end, _] = std::format_to_n(buffer.data(), buffer.size(), "{:.0f}", io.Framerate);
-                const std::string_view rate{buffer.data(), end};
+                const auto rate = format_into(buffer, "{:.0f}", io.Framerate);
 
                 for (const auto& [offset, color] : layers) {
                     const gui::Label label{

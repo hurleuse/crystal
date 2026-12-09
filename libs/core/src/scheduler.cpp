@@ -1,18 +1,16 @@
 namespace crystal::scheduler {
     void Queue::once(Task task, const Duration delay, const Scope& scope) {
-        posted_.post({
-            .task = std::move(task),
-            .wait = delay,
-            .period = std::nullopt,
-            .scope = &scope,
-            .generation = scope.generation,
-        });
+        post(std::move(task), delay, std::nullopt, scope);
     }
 
     void Queue::loop(Task task, const Duration period, const Scope& scope) {
+        post(std::move(task), Duration::zero(), period, scope);
+    }
+
+    void Queue::post(Task task, const Duration delay, const std::optional<Duration> period, const Scope& scope) {
         posted_.post({
             .task = std::move(task),
-            .wait = Duration::zero(),
+            .wait = delay,
             .period = period,
             .scope = &scope,
             .generation = scope.generation,

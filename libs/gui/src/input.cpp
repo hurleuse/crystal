@@ -119,20 +119,14 @@ namespace crystal::gui::input {
     }
 
     bool take(const Key key, const bool repeat) {
-        claims.chords.emplace_back(ClaimedChord{key});
+        claims.add(std::span{&key, 1uz});
 
         return not ImGui::GetIO().WantCaptureKeyboard and pressed(key, repeat);
     }
 
     bool take(const Binding& binding, const bool repeat) {
         for (const auto& chord : binding) {
-            ClaimedChord entry{};
-
-            for (const auto key : chord | std::views::take(entry.capacity())) {
-                entry.push_back(key);
-            }
-
-            claims.chords.push_back(entry);
+            claims.add(chord);
         }
 
         return not ImGui::GetIO().WantCaptureKeyboard and pressed(binding, repeat);

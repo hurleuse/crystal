@@ -54,51 +54,39 @@ namespace crystal::gui {
 
     struct Canvas {
         ImDrawList* list;
-        ImVec2 origin;
-        ImVec2 drift;
+        ImVec2 origin{};
+        ImVec2 drift{};
         float scale;
-        float alpha;
+        float alpha = 1.0f;
 
         [[nodiscard]] static Canvas screen();
 
         [[nodiscard]] Canvas moved(const ImVec2 offset) const {
-            return {
-                .list = list,
-                .origin = origin + offset * scale,
-                .drift = drift,
-                .scale = scale,
-                .alpha = alpha,
-            };
+            auto canvas = *this;
+            canvas.origin += offset * scale;
+
+            return canvas;
         }
 
         [[nodiscard]] Canvas drifted(const ImVec2 offset) const {
-            return {
-                .list = list,
-                .origin = origin,
-                .drift = drift + offset * scale,
-                .scale = scale,
-                .alpha = alpha,
-            };
+            auto canvas = *this;
+            canvas.drift += offset * scale;
+
+            return canvas;
         }
 
         [[nodiscard]] Canvas scaled(const float factor) const {
-            return {
-                .list = list,
-                .origin = origin,
-                .drift = drift,
-                .scale = scale * factor,
-                .alpha = alpha,
-            };
+            auto canvas = *this;
+            canvas.scale *= factor;
+
+            return canvas;
         }
 
         [[nodiscard]] Canvas faded(const float factor) const {
-            return {
-                .list = list,
-                .origin = origin,
-                .drift = drift,
-                .scale = scale,
-                .alpha = alpha * factor,
-            };
+            auto canvas = *this;
+            canvas.alpha *= factor;
+
+            return canvas;
         }
 
         [[nodiscard]] ImVec2 point(const ImVec2 position) const {

@@ -50,10 +50,7 @@ namespace crystal::gui {
     Canvas Canvas::screen() {
         return {
             .list = ImGui::GetBackgroundDrawList(),
-            .origin = {},
-            .drift = {},
             .scale = ImGui::GetIO().DisplaySize.y / theme::reference_height,
-            .alpha = 1.0f,
         };
     }
 

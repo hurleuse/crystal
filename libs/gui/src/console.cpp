@@ -392,20 +392,9 @@ namespace crystal::gui {
 
                 if (hidden > 0uz) {
                     std::array<char, 64> more{};
-                    const auto [end, _] = std::format_to_n(
-                        more.data(),
-                        more.size(),
-                        "... {} more (tab to cycle)",
-                        hidden
-                    );
+                    const auto caption = format_into(more, "... {} more (tab to cycle)", hidden);
 
-                    draw_hint_text(
-                        visible,
-                        {more.data(), end},
-                        colors.dvar_inactive_value,
-                        0.0f,
-                        offset_y
-                    );
+                    draw_hint_text(visible, caption, colors.dvar_inactive_value, 0.0f, offset_y);
                 }
             }
         };
@@ -980,10 +969,7 @@ namespace crystal::gui {
             const auto scale = io.DisplaySize.y / theme::reference_height;
             const Canvas canvas{
                 .list = ImGui::GetForegroundDrawList(),
-                .origin = {},
-                .drift = {},
                 .scale = scale,
-                .alpha = 1.0f,
             };
             const auto virtual_size = io.DisplaySize / scale;
             const ImVec2 screen_min{6.0f, 6.0f};
