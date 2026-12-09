@@ -46,7 +46,7 @@ note for a subject before working on it; the rest can stay unread. Addresses are
   dump, or a guess. A name the dumps do not carry is marked "name made up here".
 - A function whose purpose is not known keeps its `sub_` name. One that is understood only in part says which part.
 - A subject without a component gets a note of its own, and a new note gets a row above.
-- The lint checks every path here, and every function address against `game.hpp` (`doc-paths`, `doc-addresses`).
+- Verify that the paths here resolve and that documented function entry addresses agree with `game.hpp`, as described in [AGENTS.md](../../../../AGENTS.md).
 
 ## Reference dumps
 

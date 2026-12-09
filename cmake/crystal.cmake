@@ -90,7 +90,7 @@ function(crystal_library name)
 endfunction()
 
 # What every executable is: linked statically, in build/bin, holding the files under EMBED (files::embedded, which is
-# empty without one), and built before the lint runs.
+# empty without one).
 function(crystal_executable target)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "EMBED" "PRELUDE")
 
@@ -146,8 +146,6 @@ function(crystal_executable target)
         PROPERTIES
             RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
-
-    set_property(GLOBAL APPEND PROPERTY crystal_executables ${target})
 endfunction()
 
 # build/bin/<module>_tests.exe from the tests/*.cpp of the folder that calls this. The suites (libs/testing) are compiled

@@ -61,15 +61,14 @@ a variable. A moved `scope_exit` transfers its cleanup, and `release()` cancels 
 3. `src/plan.hpp` is the mod's plan (`games/iw6/src/plan.hpp`): its stages, the facets its components have with
    the stage each is installed at, and `Component` on `component::Registered`. `component::run(stage)` in the mod's
    own code is what makes a stage happen.
-4. `src/game/game.hpp` declares the game's symbols. With the game's dump under `re_reference/<game>/ship` the lint
-   checks every address in it and in the mod's documents; a checkout without the dump, CI among them, skips that check. What is learned about the game is kept beside it, a note per
-   component (`games/iw6/docs/re-notes/README.md` is the model).
+4. `src/game/game.hpp` declares the game's symbols. Follow the address verification rules in [AGENTS.md](../AGENTS.md).
+   What is learned about the game is kept beside it, a note per component (`games/iw6/docs/re-notes/README.md` is the model).
 5. `tests/` holds the mod's tests, which `crystal_mod` builds as `<game>_tests` with the mod's prelude, embedded
    files and libraries, and a build preset in `CMakePresets.json` builds the mod alone.
 
 ## Inside a mod
 
-`games/iw6/src` is the model for where a mod's own code goes. Its layers point one way (the lint rule `mod-layers`):
+`games/iw6/src` is the model for where a mod's own code goes. Its layers point one way:
 the prelude, then `game/`, then `settings.hpp`, then `components/`.
 
 - The prelude gives every file the libraries, `game/game.hpp`, `plan.hpp` (the plan) and `tasks.hpp` (the queues
@@ -116,7 +115,7 @@ A backend turns those into draw calls. A mod owns a `gui::Context`, of which a p
 - Effects are data (`libs/gui/include/gui/effects.hpp`): the canvas fills in a `Shadow` or `Glass` and the backend
   draws it with its own shaders. A backend whose `capabilities().effects` is false gets flat fills for glass and no
   shadows, so the menu works on an API before its effects exist.
-- The lint rule `gui-backends` keeps graphics API headers out of the library proper.
+- Graphics API headers belong in the backends and the host.
 
 ### Adding a backend
 
@@ -130,8 +129,9 @@ A backend turns those into draw calls. A mod owns a `gui::Context`, of which a p
 
 ## Tests
 
-Every library and mod has a `tests` folder of its own, a backend and the harness included (the lint rule
-`module-tests`). A suite is a struct, each of its static functions is a case, and a case fails by panicking; an
+Every library and mod has a `tests` folder of its own, including each backend and the GUI harness. The test harness
+in `libs/testing` is exempt. A suite is a struct,
+each of its static functions is a case, and a case fails by panicking; an
 exception that nothing catches is a panic too (`libs/core/src/error.cpp`). A case that is there to show a panic says
 which, and passes only by panicking with it:
 
@@ -149,9 +149,8 @@ struct Scheduler : testing::Suite<Scheduler> {
 ```
 
 `crystal_tests(<module> PRELUDE ... LINKS ...)` builds `build/bin/<module>_tests.exe` from the module's `tests/*.cpp`
-(`crystal_mod` calls it for a mod) and gives CTest one test for each case, named `<module>.<Suite>.<case>` and labelled `<module>`. The lint and the
-tools are tests too, labelled `tools` (`tools/CMakeLists.txt`): the lint's rules on their own examples, and
-`tools/asm_slice.py` on a small dump that `tools/tests/test_asm_slice.py` writes, so neither needs a game.
+(`crystal_mod` calls it for a mod) and gives CTest one test for each case, named `<module>.<Suite>.<case>` and labelled
+`<module>`. `tools/tests/test_asm_slice.py` tests `tools/asm_slice.py` on a small fixture dump and runs under the `tools` label.
 
 - `ctest --preset default` runs everything, `ctest --preset default -L core` one module, `ctest --preset gui` the UI
   library and its backends.
