@@ -1,3 +1,9 @@
+#include <chrono>
+#include <windows.h>
+
+#include "game/game.hpp"
+#include "plan.hpp"
+
 namespace crystal {
     namespace {
         std::chrono::steady_clock::time_point last_remote_screen_update{};

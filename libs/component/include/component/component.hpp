@@ -1,5 +1,20 @@
 #pragma once
 
+#include <algorithm>
+#include <concepts>
+#include <cstddef>
+#include <iterator>
+#include <meta>
+#include <ranges>
+#include <span>
+#include <string_view>
+#include <type_traits>
+
+#include "core/error.hpp"
+#include "core/module.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+
 namespace crystal::component {
     // A component is a struct that registers itself by deriving from Registered. It is made of facets, which are
     // nested structs named after a kind of entry (hooks, commands, ...), and of static functions named after the stage

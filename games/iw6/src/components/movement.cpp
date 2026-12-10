@@ -1,5 +1,30 @@
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <numbers>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+
+#include "core/bytes.hpp"
+#include "core/log.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
+#include "core/vector.hpp"
 #include "game/command.hpp"
+#include "game/game.hpp"
 #include "game/player.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/client.hpp"
+#include "game/structs/shared.hpp"
+#include "memory/patch.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

@@ -1,5 +1,20 @@
 #pragma once
 
+#include <atomic>
+#include <cstddef>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+
+#include "core/guarded.hpp"
+#include "core/reflect.hpp"
+
 namespace crystal::config {
     template<typename Root, reflect::PartOf<Root>... Parts>
     struct View {

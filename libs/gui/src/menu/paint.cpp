@@ -1,3 +1,15 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <imgui.h>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+
+#include "core/text.hpp"
 #include "gui/canvas.hpp"
 #include "state.hpp"
 

@@ -1,5 +1,22 @@
 #pragma once
 
+#include <concepts>
+#include <cstddef>
+#include <d3d11.h>
+#include <d3d11_1.h>
+#include <d3dcompiler.h>
+#include <initializer_list>
+#include <memory>
+#include <meta>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <windows.h>
+
+#include "core/cstring_view.hpp"
+#include "core/error.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
 #include "gui/d3d11/com.hpp"
 
 namespace crystal::gui::d3d11 {

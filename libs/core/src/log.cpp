@@ -1,4 +1,25 @@
+#include <array>
+#include <cerrno>
+#include <chrono>
+#include <cstddef>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <functional>
+#include <mutex>
 #include <print>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <thread>
+#include <utility>
+#include <windows.h>
+
+#include "core/guarded.hpp"
+#include "core/log.hpp"
+#include "core/module.hpp"
+#include "core/reflect.hpp"
 
 namespace crystal::log {
     namespace {

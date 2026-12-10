@@ -1,5 +1,13 @@
 #pragma once
 
+#include <cstddef>
+#include <filesystem>
+#include <optional>
+#include <set>
+#include <span>
+#include <string>
+#include <string_view>
+
 namespace crystal::files {
     // Writes a file whole, at any path: what was there stays until the new bytes are on disk, and the folders that
     // lead to it are made. Panics when it cannot.

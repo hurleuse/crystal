@@ -1,5 +1,22 @@
 #pragma once
 
+#include <algorithm>
+#include <bit>
+#include <cstdint>
+#include <filesystem>
+#include <meta>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include "core/error.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+
 namespace crystal::loader {
     // The functions that stand in for ones the game imports, by the names it imports them under.
     class Imports {

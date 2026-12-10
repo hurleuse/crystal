@@ -1,5 +1,12 @@
 #pragma once
 
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <optional>
+#include <utility>
+#include <vector>
+
 namespace crystal {
     template<typename T>
     class Mailbox {

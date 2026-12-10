@@ -1,5 +1,15 @@
+#include <algorithm>
+#include <array>
+#include <imgui.h>
+#include <memory>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
 #include "gui/menu/menu.hpp"
 #include "stage.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

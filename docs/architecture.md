@@ -27,10 +27,9 @@ no library includes anything from `games/`.
 All of it is for 64-bit Windows: `memory` writes x64 code, and the loader hosts a 64-bit executable that loads at a
 fixed base and whose thread-local data fits the slot the loader keeps for it (`libs/loader/src/loader.cpp`).
 
-Each target has a precompiled prelude (`libs/core/include/core/prelude.hpp` and the ones built on it) with what
-nearly every file uses: the common headers of the standard library, Windows, all of `core`, and the one header a
-library is known by (`memory/hook.hpp`, `component/component.hpp`). A file includes only what is left: the other
-headers of the repository it uses, and a header few files need (`<fstream>`, `<zlib-ng.h>`).
+Each source and header includes the declarations it uses. Linking a library makes its public `include/` directory
+available, so code can include headers by names such as `core/text.hpp`. Mods and their tests have the mod's
+`src/` on their include path. The mod executable also has the directory containing its generated `mod.hpp`.
 
 A folder is built by convention, with the functions of `cmake/crystal.cmake`: `crystal_library(<name>)` makes
 `crystal::<name>` from `include/` and the sources under `src/` (header-only without any), and `crystal_tests(<module>)`
@@ -73,7 +72,7 @@ the fallback rename can fail while a reader holds the destination open.
 
 ## Adding a game
 
-1. `games/<game>/CMakeLists.txt` calls `crystal_mod(<game> VERSION ... PRELUDE ... EMBED ... LINKS ...)` with the
+1. `games/<game>/CMakeLists.txt` calls `crystal_mod(<game> VERSION ... EMBED ... LINKS ...)` with the
    backends and libraries the mod needs; `games/iw6/CMakeLists.txt` is the model. The root builds every folder under
    `games/` that has a `CMakeLists.txt` (`-D CRYSTAL_GAMES=iw6` narrows it), and the output is
    `build/bin/<game>/crystal.exe`, with the icon and version resource every mod has.
@@ -85,16 +84,14 @@ the fallback rename can fail while a reader holds the destination open.
    own code is what makes a stage happen.
 4. `src/game/game.hpp` declares the game's symbols. Follow the address verification rules in [AGENTS.md](../AGENTS.md).
    What is learned about the game is kept beside it, a note per component (`games/iw6/docs/re-notes/README.md` is the model).
-5. `tests/` holds the mod's tests, which `crystal_mod` builds as `<game>_tests` with the mod's prelude, embedded
-   files and libraries, and a build preset in `CMakePresets.json` builds the mod alone.
+5. `tests/` holds the mod's tests, which `crystal_mod` builds as `<game>_tests` with the mod's embedded files and
+   libraries. A build preset in `CMakePresets.json` builds the mod alone.
 
 ## Inside a mod
 
-`games/iw6/src` is the model for where a mod's own code goes. Its layers point one way:
-the prelude, then `game/`, then `settings.hpp`, then `components/`.
+`games/iw6/src` is the model for where a mod's own code goes. Components depend on settings and game code.
 
-- The prelude gives every file the libraries, `game/game.hpp`, `plan.hpp` (the plan) and `tasks.hpp` (the queues
-  the game's threads serve, which is how code gets onto one of them).
+- Components include `plan.hpp` for the plan and `tasks.hpp` to post work to the queues the game's threads serve.
 - `game/` is the game: `game.hpp` declares its symbols, `structs/` its types, and a header for each subject gives
   typed access to it (`game/dvar.hpp`, `game/command.hpp`, `game/gsc.hpp`). Where components extend a subject, its
   header holds the registry and the facet that fills it (`facets::Commands` in `game/command.hpp`). Nothing in
@@ -170,7 +167,7 @@ struct Scheduler : testing::Suite<Scheduler> {
 };
 ```
 
-`crystal_tests(<module> PRELUDE ... LINKS ...)` builds `build/bin/<module>_tests.exe` from the module's `tests/*.cpp`
+`crystal_tests(<module> LINKS ...)` builds `build/bin/<module>_tests.exe` from the module's `tests/*.cpp`
 (`crystal_mod` calls it for a mod) and gives CTest one test for each case, named `<module>.<Suite>.<case>` and labelled
 `<module>`. `tools/tests/test_asm_slice.py` tests `tools/asm_slice.py` on a small fixture dump and runs under the `tools` label.
 

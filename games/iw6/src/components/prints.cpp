@@ -1,3 +1,19 @@
+#include <array>
+#include <cstdarg>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "core/log.hpp"
+#include "core/text.hpp"
+#include "game/game.hpp"
+#include "memory/hook.hpp"
+#include "memory/patch.hpp"
+#include "plan.hpp"
+
 namespace crystal {
     namespace {
         constexpr std::array formatted_sinks{

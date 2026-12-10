@@ -1,3 +1,16 @@
+#include <algorithm>
+#include <functional>
+#include <thread>
+#include <type_traits>
+#include <utility>
+#include <windows.h>
+
+#include "core/error.hpp"
+#include "game/game.hpp"
+#include "gui/d3d11/api.hpp"
+#include "memory/patch.hpp"
+#include "plan.hpp"
+
 namespace crystal {
     namespace {
         TP_CALLBACK_ENVIRON shader_workers{};

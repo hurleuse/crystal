@@ -1,3 +1,9 @@
+#include <array>
+#include <bit>
+#include <span>
+
+#include "core/files.hpp"
+
 namespace crystal::files {
     namespace {
 @embedded_arrays@        constexpr std::array<Embedded, @embedded_count@> embedded_table{

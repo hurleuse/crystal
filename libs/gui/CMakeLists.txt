@@ -2,7 +2,6 @@ include(dependencies/imgui)
 
 crystal_library(
     gui
-    PRELUDE include/gui/prelude.hpp
     PUBLIC
         crystal::core
         imgui::imgui
@@ -26,6 +25,5 @@ add_subdirectory(host)
 
 crystal_tests(
     gui
-    PRELUDE include/gui/prelude.hpp
     LINKS crystal::gui_null
 )

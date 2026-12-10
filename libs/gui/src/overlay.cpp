@@ -1,4 +1,13 @@
+#include <atomic>
+#include <chrono>
+#include <functional>
+#include <imgui.h>
+#include <string_view>
+#include <utility>
+
 #include "claims.hpp"
+#include "core/error.hpp"
+#include "core/scoped_value.hpp"
 #include "current.hpp"
 #include "gui/overlay.hpp"
 #include "gui/theme.hpp"

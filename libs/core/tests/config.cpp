@@ -1,4 +1,9 @@
+#include <string>
+
+#include "core/config.hpp"
 #include "core/config_json.hpp"
+#include "core/files.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

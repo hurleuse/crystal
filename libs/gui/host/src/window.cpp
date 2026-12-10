@@ -1,5 +1,8 @@
+#include <imgui.h>
 #include <imgui_impl_win32.h>
+#include <windows.h>
 
+#include "core/error.hpp"
 #include "gui/host/window.hpp"
 
 // imgui_impl_win32.h leaves this declaration to its user.

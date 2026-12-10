@@ -1,5 +1,23 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <d3d11.h>
+#include <d3d11_1.h>
+#include <imgui.h>
 #include <imgui_impl_dx11.h>
+#include <memory>
+#include <ranges>
+#include <span>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <windows.h>
 
+#include "core/error.hpp"
+#include "core/reflect.hpp"
+#include "core/scope.hpp"
 #include "gui/d3d11/backend.hpp"
 #include "gui/d3d11/mapping.hpp"
 #include "shaders.hpp"

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <utility>
+
 namespace crystal::gui::menu {
     // A value a control shows and changes, wherever it is kept.
     template<typename T>

@@ -1,3 +1,27 @@
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <format>
+#include <optional>
+#include <ranges>
+#include <set>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+#include <windows.h>
+
+#include "core/error.hpp"
+#include "core/files.hpp"
+#include "core/module.hpp"
+#include "core/ranges.hpp"
+#include "core/scope.hpp"
+#include "core/text.hpp"
+
 namespace crystal::files {
     namespace {
         constexpr auto chunk_size = 64u * 1024u;
@@ -99,7 +123,12 @@ namespace crystal::files {
         }
 
         if (const auto reason = publish(stream.get(), absolute); reason != ERROR_SUCCESS) {
-            if (not one_of(reason, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED, ERROR_INVALID_FUNCTION)) {
+            if (not one_of(
+                reason,
+                DWORD{ERROR_INVALID_PARAMETER},
+                DWORD{ERROR_NOT_SUPPORTED},
+                DWORD{ERROR_INVALID_FUNCTION}
+            )) {
                 fail(system_message(reason));
             }
 
@@ -139,7 +168,7 @@ namespace crystal::files {
         );
         if (handle == INVALID_HANDLE_VALUE) {
             const auto error = ::GetLastError();
-            if (not one_of(error, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND)) {
+            if (not one_of(error, DWORD{ERROR_FILE_NOT_FOUND}, DWORD{ERROR_PATH_NOT_FOUND})) {
                 panic("cannot read {}: {}", narrow(path.native()), system_message(error));
             }
 

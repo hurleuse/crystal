@@ -1,5 +1,23 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <climits>
+#include <concepts>
+#include <cstddef>
+#include <limits>
+#include <meta>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <type_traits>
+#include <utility>
+
+#include "core/error.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+
 namespace crystal {
     template<typename R>
     concept ByteRange = std::ranges::sized_range<R> and std::same_as<std::ranges::range_value_t<R>, std::byte>;

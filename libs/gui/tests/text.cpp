@@ -1,5 +1,9 @@
+#include <functional>
+#include <string_view>
+
 #include "gui/canvas.hpp"
 #include "stage.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

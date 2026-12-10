@@ -1,3 +1,16 @@
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <safetyhook.hpp>
+#include <windows.h>
+
+#include "core/bytes.hpp"
+#include "core/error.hpp"
+#include "memory/address.hpp"
+#include "memory/hook.hpp"
+#include "memory/patch.hpp"
+#include "testing/testing.hpp"
+
 // Machine code at addresses the tests choose, the way a game's functions are at addresses a mod knows.
 namespace crystal::tested {
     inline constexpr memory::Address page{0x2'0000'0000};

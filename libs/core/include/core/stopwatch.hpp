@@ -1,5 +1,8 @@
 #pragma once
 
+#include <chrono>
+#include <utility>
+
 namespace crystal {
     struct Stopwatch {
         std::chrono::steady_clock::time_point previous = std::chrono::steady_clock::now();

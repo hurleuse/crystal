@@ -1,3 +1,16 @@
+#include <concepts>
+#include <map>
+#include <mutex>
+#include <string>
+#include <utility>
+
+#include "core/lockable.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/scope.hpp"
+#include "core/scoped_value.hpp"
+#include "testing/testing.hpp"
+
 // allow crash-only: observing a scope_fail guard requires catching the test exception.
 namespace crystal {
     namespace {

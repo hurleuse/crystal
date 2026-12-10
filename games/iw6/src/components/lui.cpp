@@ -1,4 +1,15 @@
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+
+#include "core/files.hpp"
+#include "core/log.hpp"
+#include "core/text.hpp"
 #include "game/assets.hpp"
+#include "game/game.hpp"
+#include "game/structs/assets.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

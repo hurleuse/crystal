@@ -1,4 +1,13 @@
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <ranges>
+#include <string_view>
+#include <vector>
+
+#include "core/files.hpp"
 #include "gui/host/image.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

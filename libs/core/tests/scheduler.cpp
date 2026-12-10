@@ -1,4 +1,9 @@
+#include <chrono>
 #include <future>
+#include <thread>
+
+#include "core/scheduler.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

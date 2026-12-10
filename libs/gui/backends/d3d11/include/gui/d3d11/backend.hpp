@@ -1,6 +1,8 @@
 #pragma once
 
 #include <d3d11.h>
+#include <imgui.h>
+#include <memory>
 
 #include "gui/backend.hpp"
 

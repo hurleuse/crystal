@@ -1,5 +1,16 @@
 #pragma once
 
+#include <format>
+#include <functional>
+#include <meta>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "core/error.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
+
 namespace crystal::testing {
     // On a case, [[=testing::Panics{"text"}]]: the case passes by panicking with a message that contains the text,
     // and fails by returning. <tests> --unguarded Suite.case runs such a case in this process, to debug it.

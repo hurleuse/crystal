@@ -6,10 +6,8 @@ find_program(lld ld.lld REQUIRED)
 
 set(CRYSTAL_CONSTEXPR_OPS_LIMIT 67108864 CACHE STRING "Maximum GCC operations in one C++ constant evaluation")
 
-# The language, the warnings and the precompiled prelude of every target built from the repository's own code.
+# The language and warnings for every target built from the repository's own code.
 function(crystal_target target)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "PRELUDE")
-
     set_target_properties(
         ${target}
         PROPERTIES
@@ -24,7 +22,6 @@ function(crystal_target target)
         PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-freflection>
             $<$<COMPILE_LANGUAGE:CXX>:-fconstexpr-ops-limit=${CRYSTAL_CONSTEXPR_OPS_LIMIT}>
-            -fpch-preprocess
     )
 
     target_link_libraries(
@@ -33,21 +30,13 @@ function(crystal_target target)
             crystal::hardening
             crystal::warnings
     )
-
-    if(arg_PRELUDE)
-        target_precompile_headers(
-            ${target}
-            PRIVATE
-                ${arg_PRELUDE}
-        )
-    endif()
 endfunction()
 
 # The library crystal::<name> of the folder that calls this: include/ is its interface and the .cpp files under src/ are
 # its sources.
-# A folder without sources is a header-only library and has no prelude of its own.
+# A folder without sources is a header-only library.
 function(crystal_library name)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "PRELUDE;PUBLIC;PRIVATE")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "PUBLIC;PRIVATE")
 
     set(target crystal_${name})
 
@@ -59,7 +48,7 @@ function(crystal_library name)
 
     if(sources)
         add_library(${target} STATIC ${sources})
-        crystal_target(${target} PRELUDE ${arg_PRELUDE})
+        crystal_target(${target})
         set(interface PUBLIC)
     else()
         add_library(${target} INTERFACE)
@@ -92,9 +81,9 @@ endfunction()
 # What every executable is: linked statically, in build/bin, holding the files under EMBED (files::embedded, which is
 # empty without one).
 function(crystal_executable target)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "EMBED" "PRELUDE")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "EMBED" "")
 
-    crystal_target(${target} PRELUDE ${arg_PRELUDE})
+    crystal_target(${target})
 
     set(embedded_files "")
     set(embedded_arrays "")
@@ -155,10 +144,10 @@ function(crystal_executable target)
     )
 endfunction()
 
-# build/bin/<module>_tests.exe from the tests/*.cpp of the folder that calls this. The suites (libs/testing) are compiled
-# with PRELUDE and the testing header, and each of their cases is a CTest test <module>.<Suite>.<case> labelled <module>.
+# build/bin/<module>_tests.exe from the tests/*.cpp of the folder that calls this. Each case is a CTest test
+# <module>.<Suite>.<case> labelled <module>.
 function(crystal_tests module)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "EMBED" "PRELUDE;LINKS")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "EMBED" "LINKS")
 
     set(target ${module}_tests)
     set(cases ${CMAKE_CURRENT_BINARY_DIR}/${target}_cases.cmake)
@@ -172,13 +161,7 @@ function(crystal_tests module)
 
     add_executable(${target} ${sources})
 
-    crystal_executable(
-        ${target}
-        PRELUDE
-            ${arg_PRELUDE}
-            <testing/testing.hpp>
-        EMBED ${arg_EMBED}
-    )
+    crystal_executable(${target} EMBED ${arg_EMBED})
 
     target_link_libraries(
         ${target}

@@ -1,6 +1,11 @@
+#include <string>
+
+#include "core/config.hpp"
 #include "core/config_json.hpp"
+#include "core/files.hpp"
 #include "gui/json.hpp"
 #include "settings.hpp"
+#include "testing/testing.hpp"
 
 template class crystal::config::Stored<crystal::Settings>;
 

@@ -1,4 +1,13 @@
+#include <cstddef>
+#include <cstdint>
+#include <ranges>
+#include <string>
+#include <utility>
+#include <vector>
 #include <xsk/gsc/engine/iw6_pc.hpp>
+
+#include "core/files.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

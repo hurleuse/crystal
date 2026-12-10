@@ -1,3 +1,13 @@
+#include <cstddef>
+#include <cstring>
+#include <d3d11.h>
+#include <imgui.h>
+#include <memory>
+#include <ranges>
+#include <vector>
+#include <windows.h>
+
+#include "core/error.hpp"
 #include "gui/d3d11/mapping.hpp"
 #include "gui/host/d3d11.hpp"
 

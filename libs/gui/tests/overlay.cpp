@@ -1,4 +1,7 @@
+#include <imgui.h>
+
 #include "gui/overlay.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

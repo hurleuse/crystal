@@ -1,9 +1,29 @@
 #pragma once
 
+#include <algorithm>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "core/ranges.hpp"
+#include "core/text.hpp"
+#include "game/game.hpp"
 #include "game/gsc.hpp"
 #include "game/keys.hpp"
 #include "game/player.hpp"
 #include "game/string_table.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/server.hpp"
+#include "memory/address.hpp"
+#include "tasks.hpp"
 
 namespace crystal::player_data {
     using AnyValue = std::variant<std::string, std::int32_t, bool>;

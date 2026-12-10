@@ -1,5 +1,13 @@
+#include <algorithm>
+#include <string_view>
+#include <vector>
+
 #include "components/menu.hpp"
+#include "game/game.hpp"
 #include "game/gsc.hpp"
+#include "game/structs/server.hpp"
+#include "game/structs/shared.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

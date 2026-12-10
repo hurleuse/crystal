@@ -2,6 +2,8 @@
 
 #include <glaze/json.hpp>
 #include <imgui.h>
+#include <string>
+#include <string_view>
 
 #include "gui/input.hpp"
 

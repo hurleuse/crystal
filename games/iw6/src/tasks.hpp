@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/scheduler.hpp"
+
 namespace crystal::tasks {
     // Run once a frame on the game's main thread.
     inline scheduler::Queue main{};

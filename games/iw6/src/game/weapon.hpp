@@ -1,8 +1,30 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include "core/bytes.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
+#include "game/game.hpp"
 #include "game/localize.hpp"
 #include "game/player.hpp"
 #include "game/string_table.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/client.hpp"
+#include "game/structs/shared.hpp"
 
 namespace crystal::weapon {
     struct Slot {

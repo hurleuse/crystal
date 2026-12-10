@@ -1,5 +1,14 @@
+#include <array>
+#include <imgui.h>
+#include <utility>
+
+#include "core/bytes.hpp"
+#include "core/text.hpp"
 #include "game/dvar.hpp"
+#include "game/game.hpp"
 #include "gui/canvas.hpp"
+#include "memory/patch.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

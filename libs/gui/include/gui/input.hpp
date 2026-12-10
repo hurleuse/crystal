@@ -1,6 +1,17 @@
 #pragma once
 
 #include <imgui.h>
+#include <inplace_vector>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "core/error.hpp"
+#include "core/ranges.hpp"
 
 namespace crystal::gui::input {
     using Key = ImGuiKey;

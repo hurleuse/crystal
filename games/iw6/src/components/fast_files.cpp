@@ -1,5 +1,18 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <immintrin.h>
+#include <ranges>
+#include <span>
+#include <utility>
 #include <zlib-ng.h>
+
+#include "core/error.hpp"
+#include "core/guarded.hpp"
+#include "core/ranges.hpp"
+#include "game/game.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

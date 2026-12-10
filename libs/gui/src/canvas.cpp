@@ -1,5 +1,14 @@
-#include "gui/canvas.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <imgui.h>
+#include <limits>
+#include <span>
+#include <string_view>
+
+#include "core/scoped_value.hpp"
 #include "current.hpp"
+#include "gui/canvas.hpp"
 
 namespace crystal::gui {
     namespace {

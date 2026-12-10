@@ -1,3 +1,5 @@
+#include <imgui.h>
+
 #include "gui/null/backend.hpp"
 
 namespace crystal::gui::null {

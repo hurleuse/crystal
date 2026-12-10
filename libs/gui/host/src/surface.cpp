@@ -1,3 +1,7 @@
+#include <memory>
+#include <utility>
+#include <windows.h>
+
 #include "gui/host/d3d11.hpp"
 
 namespace crystal::gui::host {

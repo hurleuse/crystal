@@ -1,3 +1,18 @@
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <span>
+#include <string_view>
+
+#include "core/cstring_view.hpp"
+#include "core/text.hpp"
+#include "game/game.hpp"
+#include "game/structs/server.hpp"
+#include "game/structs/shared.hpp"
+#include "memory/hook.hpp"
+#include "plan.hpp"
+
 namespace crystal {
     namespace {
         constexpr auto tagged_capacity = 128uz;

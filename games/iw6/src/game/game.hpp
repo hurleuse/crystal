@@ -1,10 +1,20 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <safetyhook.hpp>
+#include <windows.h>
+
 #include "game/structs/assets.hpp"
 #include "game/structs/client.hpp"
 #include "game/structs/render.hpp"
 #include "game/structs/server.hpp"
 #include "game/structs/shared.hpp"
+#include "gui/d3d11/api.hpp"
+#include "memory/address.hpp"
+#include "memory/hook.hpp"
+#include "memory/patch.hpp"
 
 namespace crystal::game {
     using memory::Address;

@@ -1,6 +1,11 @@
+#include <imgui.h>
+#include <vector>
+
+#include "core/error.hpp"
 #include "gui/input.hpp"
 #include "gui/json.hpp"
 #include "stage.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

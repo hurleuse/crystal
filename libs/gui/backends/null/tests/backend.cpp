@@ -1,6 +1,11 @@
+#include <functional>
+#include <tuple>
+#include <variant>
+
 #include "gui/canvas.hpp"
 #include "gui/null/backend.hpp"
 #include "gui/overlay.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

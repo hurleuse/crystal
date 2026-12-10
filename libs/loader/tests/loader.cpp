@@ -1,3 +1,14 @@
+#include <bit>
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "core/module.hpp"
+#include "loader/loader.hpp"
+#include "testing/testing.hpp"
+
 namespace crystal {
     namespace {
         // The base CMakeLists.txt links the guests at.

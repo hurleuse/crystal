@@ -1,7 +1,12 @@
+#include <imgui.h>
+#include <tuple>
+
+#include "core/config.hpp"
 #include "gui/host/scene.hpp"
 #include "gui/input.hpp"
 #include "gui/null/backend.hpp"
 #include "gui/overlay.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

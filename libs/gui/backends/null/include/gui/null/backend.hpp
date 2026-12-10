@@ -1,5 +1,9 @@
 #pragma once
 
+#include <cstddef>
+#include <imgui.h>
+#include <vector>
+
 #include "gui/backend.hpp"
 
 namespace crystal::gui::null {

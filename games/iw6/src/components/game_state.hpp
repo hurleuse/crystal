@@ -1,5 +1,8 @@
 #pragma once
 
+#include <vector>
+
+#include "game/structs/server.hpp"
 #include "gui/menu/rows.hpp"
 
 // The match as it stands, kept for its map and put back: what the player holds and has placed, the weapons lying

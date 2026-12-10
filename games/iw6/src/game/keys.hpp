@@ -1,5 +1,19 @@
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <vector>
+
+#include "component/component.hpp"
+#include "core/lockable.hpp"
+#include "core/text.hpp"
+#include "game/game.hpp"
+#include "game/structs/shared.hpp"
+
 namespace crystal::keys {
     struct Event {
         std::int32_t client;

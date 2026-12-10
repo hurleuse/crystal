@@ -1,5 +1,10 @@
 #pragma once
 
+#include <string>
+#include <vector>
+
+#include "component/component.hpp"
+#include "core/reflect.hpp"
 #include "gui/menu/rows.hpp"
 
 namespace crystal::menu {

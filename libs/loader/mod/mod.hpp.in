@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 namespace crystal::mod {
     inline constexpr auto name = std::string_view{"@mod_name@"};
     inline constexpr auto version = std::string_view{"@mod_version@"};

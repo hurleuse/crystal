@@ -1,6 +1,5 @@
-#include <windows.h>
-
 #include <corecrt_startup.h>
+#include <windows.h>
 
 // The program the loader's tests host. It stands for a game, so it includes what it uses and knows nothing of the
 // repository. It ends with 0 only when it found everything a hosted game relies on: its thread-local values on every

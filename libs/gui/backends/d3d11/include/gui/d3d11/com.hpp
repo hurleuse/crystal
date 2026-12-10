@@ -1,6 +1,15 @@
 #pragma once
 
+#include <concepts>
 #include <d3d11.h>
+#include <functional>
+#include <memory>
+#include <meta>
+#include <string>
+#include <utility>
+
+#include "core/error.hpp"
+#include "core/reflect.hpp"
 
 namespace crystal::gui::d3d11 {
     struct Release {

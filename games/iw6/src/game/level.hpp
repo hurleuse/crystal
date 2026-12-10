@@ -1,7 +1,20 @@
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/bytes.hpp"
 #include "game/dvar.hpp"
+#include "game/game.hpp"
 #include "game/localize.hpp"
+#include "game/structs/client.hpp"
+#include "game/structs/shared.hpp"
 
 namespace crystal::level {
     struct Named {

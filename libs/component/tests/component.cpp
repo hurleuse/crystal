@@ -1,3 +1,17 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <functional>
+#include <meta>
+#include <ranges>
+#include <set>
+#include <string_view>
+#include <vector>
+
+#include "component/component.hpp"
+#include "core/reflect.hpp"
+#include "testing/testing.hpp"
+
 namespace crystal::tested {
     enum class Stage {
         early,

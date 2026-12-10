@@ -1,7 +1,15 @@
+#include <ranges>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
 #include "components/menu.hpp"
+#include "game/game.hpp"
 #include "game/gsc.hpp"
 #include "game/killstreak.hpp"
 #include "game/player.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

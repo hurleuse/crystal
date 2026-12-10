@@ -1,4 +1,18 @@
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <tuple>
+#include <utility>
+
 #include "components/weapon_handling.hpp"
+#include "core/scoped_value.hpp"
+#include "core/vector.hpp"
+#include "game/game.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/shared.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

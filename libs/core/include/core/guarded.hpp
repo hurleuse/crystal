@@ -1,5 +1,10 @@
 #pragma once
 
+#include <concepts>
+#include <functional>
+#include <mutex>
+#include <utility>
+
 namespace crystal {
     // A value that is only reached with its mutex held.
     template<typename T>

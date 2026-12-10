@@ -1,4 +1,12 @@
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "components/menu.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

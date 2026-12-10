@@ -5,9 +5,6 @@
             "name": "default",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build",
-            "environment": {
-                "CCACHE_SLOPPINESS": "pch_defines,time_macros,include_file_mtime,include_file_ctime"
-            },
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
                 "CMAKE_C_COMPILER": "x86_64-w64-mingw32-gcc",

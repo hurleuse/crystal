@@ -1,3 +1,14 @@
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+
+#include "core/bytes.hpp"
+#include "memory/address.hpp"
+#include "memory/patch.hpp"
+#include "testing/testing.hpp"
+
 namespace crystal {
     namespace {
         struct Patches : testing::Suite<Patches> {

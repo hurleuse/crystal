@@ -1,4 +1,24 @@
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <ranges>
+#include <utility>
+
+#include "core/error.hpp"
+#include "core/ranges.hpp"
+#include "core/scope.hpp"
+#include "core/scoped_value.hpp"
+#include "game/game.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/client.hpp"
+#include "game/structs/render.hpp"
+#include "game/structs/shared.hpp"
 #include "game/weapon.hpp"
+#include "gui/d3d11/api.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

@@ -1,7 +1,38 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <filesystem>
+#include <functional>
+#include <iterator>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <variant>
+#include <vector>
 #include <xsk/gsc/engine/iw6_pc.hpp>
 
+#include "core/bytes.hpp"
+#include "core/error.hpp"
+#include "core/files.hpp"
+#include "core/log.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
 #include "game/assets.hpp"
+#include "game/game.hpp"
 #include "game/gsc.hpp"
+#include "game/structs/assets.hpp"
+#include "memory/address.hpp"
+#include "memory/hook.hpp"
+#include "memory/patch.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

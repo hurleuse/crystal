@@ -1,5 +1,11 @@
 #pragma once
 
+#include <deque>
+#include <format>
+#include <functional>
+#include <string>
+#include <string_view>
+
 namespace crystal::log {
     enum class Level {
         debug,

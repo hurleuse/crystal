@@ -1,3 +1,19 @@
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <span>
+#include <utility>
+
+#include "core/bytes.hpp"
+#include "core/ranges.hpp"
+#include "core/scoped_value.hpp"
+#include "core/vector.hpp"
+#include "game/game.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/client.hpp"
+#include "game/structs/shared.hpp"
+#include "memory/patch.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

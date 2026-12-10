@@ -1,5 +1,11 @@
 #pragma once
 
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "game/game.hpp"
 #include "game/markup.hpp"
 
 namespace crystal::localize {

@@ -1,6 +1,26 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <concepts>
+#include <cstddef>
+#include <filesystem>
+#include <format>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <type_traits>
+#include <utility>
+
 #include "core/cstring_view.hpp"
+#include "core/ranges.hpp"
 
 namespace crystal {
     [[nodiscard]] inline std::string narrow(const std::wstring_view text) {

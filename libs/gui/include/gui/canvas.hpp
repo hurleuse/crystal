@@ -1,6 +1,9 @@
 #pragma once
 
+#include <concepts>
 #include <imgui.h>
+#include <span>
+#include <string_view>
 
 #include "gui/theme.hpp"
 

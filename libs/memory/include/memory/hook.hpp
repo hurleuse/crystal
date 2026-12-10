@@ -1,5 +1,23 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <meta>
+#include <safetyhook.hpp>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include "core/bytes.hpp"
+#include "core/error.hpp"
+#include "core/guarded.hpp"
+#include "core/reflect.hpp"
+#include "memory/address.hpp"
 #include "memory/patch.hpp"
 
 namespace crystal::memory {

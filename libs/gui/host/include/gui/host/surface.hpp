@@ -1,5 +1,9 @@
 #pragma once
 
+#include <imgui.h>
+#include <memory>
+#include <windows.h>
+
 #include "gui/backend.hpp"
 #include "gui/host/image.hpp"
 

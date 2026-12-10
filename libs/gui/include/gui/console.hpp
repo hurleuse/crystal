@@ -1,7 +1,16 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <imgui.h>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
+#include "core/cstring_view.hpp"
 #include "gui/input.hpp"
 
 namespace crystal::gui {

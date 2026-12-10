@@ -1,5 +1,16 @@
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <inplace_vector>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "core/mailbox.hpp"
 #include "gui/menu/menu.hpp"
 
 namespace crystal::gui::menu {

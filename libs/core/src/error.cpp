@@ -1,4 +1,15 @@
+#include <cstddef>
+#include <cstdlib>
+#include <exception>
+#include <format>
 #include <stacktrace>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <windows.h>
+
+#include "core/error.hpp"
+#include "core/log.hpp"
 
 namespace crystal {
     namespace {

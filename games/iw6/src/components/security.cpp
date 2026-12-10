@@ -1,6 +1,20 @@
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <span>
+#include <string_view>
+
+#include "core/text.hpp"
 #include "game/command.hpp"
+#include "game/game.hpp"
 #include "game/gsc.hpp"
 #include "game/player.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/server.hpp"
+#include "game/structs/shared.hpp"
+#include "memory/address.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

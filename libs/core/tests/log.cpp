@@ -1,3 +1,6 @@
+#include "core/log.hpp"
+#include "testing/testing.hpp"
+
 namespace crystal {
     namespace {
         struct Log : testing::Suite<Log> {

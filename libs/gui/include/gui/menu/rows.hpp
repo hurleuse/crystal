@@ -1,5 +1,23 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+#include <concepts>
+#include <cstddef>
+#include <functional>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
 #include "gui/input.hpp"
 #include "gui/menu/bound.hpp"
 

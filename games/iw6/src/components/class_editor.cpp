@@ -1,13 +1,36 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <inplace_vector>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
 #include "components/binds.hpp"
 #include "components/class_editor.hpp"
 #include "components/menu.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
+#include "game/game.hpp"
 #include "game/killstreak.hpp"
 #include "game/localize.hpp"
 #include "game/markup.hpp"
 #include "game/player.hpp"
 #include "game/player_data.hpp"
 #include "game/string_table.hpp"
+#include "game/structs/server.hpp"
 #include "game/weapon.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

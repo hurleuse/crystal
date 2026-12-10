@@ -1,5 +1,7 @@
 #pragma once
 
+#include <windows.h>
+
 #include "gui/overlay.hpp"
 
 namespace crystal::gui::host {

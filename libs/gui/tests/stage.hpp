@@ -1,5 +1,9 @@
 #pragma once
 
+#include <functional>
+#include <string_view>
+#include <utility>
+
 #include "gui/input.hpp"
 #include "gui/null/backend.hpp"
 #include "gui/overlay.hpp"

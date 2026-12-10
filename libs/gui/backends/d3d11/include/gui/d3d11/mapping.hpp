@@ -1,6 +1,10 @@
 #pragma once
 
 #include <d3d11.h>
+#include <functional>
+
+#include "core/error.hpp"
+#include "core/scope.hpp"
 
 namespace crystal::gui::d3d11 {
     inline void with_mapping(

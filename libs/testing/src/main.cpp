@@ -1,5 +1,24 @@
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
+#include <ios>
+#include <iterator>
+#include <optional>
 #include <print>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+#include <windows.h>
+
+#include "core/error.hpp"
+#include "core/files.hpp"
+#include "core/module.hpp"
+#include "core/text.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal::testing {
     namespace {

@@ -1,3 +1,27 @@
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "core/bytes.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/scheduler.hpp"
+#include "core/text.hpp"
+#include "core/vector.hpp"
+#include "testing/testing.hpp"
+
 namespace crystal {
     namespace {
         enum class Indexed {

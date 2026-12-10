@@ -1,3 +1,17 @@
+#include <filesystem>
+#include <safetyhook.hpp>
+#include <utility>
+#include <windows.h>
+
+#include "component/component.hpp"
+#include "core/error.hpp"
+#include "core/log.hpp"
+#include "core/module.hpp"
+#include "game/game.hpp"
+#include "loader/loader.hpp"
+#include "mod.hpp"
+#include "plan.hpp"
+
 int main() {
     using namespace crystal;
 

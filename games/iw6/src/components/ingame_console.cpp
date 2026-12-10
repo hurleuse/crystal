@@ -1,8 +1,29 @@
+#include <algorithm>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <imgui.h>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "core/cstring_view.hpp"
+#include "core/log.hpp"
+#include "core/ranges.hpp"
+#include "core/text.hpp"
 #include "game/command.hpp"
 #include "game/dvar.hpp"
+#include "game/game.hpp"
 #include "game/keys.hpp"
 #include "game/level.hpp"
 #include "gui/console.hpp"
+#include "mod.hpp"
+#include "plan.hpp"
+#include "tasks.hpp"
 
 namespace crystal {
     namespace {

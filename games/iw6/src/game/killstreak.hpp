@@ -1,5 +1,9 @@
 #pragma once
 
+#include <array>
+#include <string>
+#include <string_view>
+
 #include "game/localize.hpp"
 #include "game/string_table.hpp"
 

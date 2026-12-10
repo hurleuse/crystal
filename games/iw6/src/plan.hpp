@@ -1,5 +1,12 @@
 #pragma once
 
+#include <array>
+
+#include "component/component.hpp"
+#include "game/game.hpp"
+#include "loader/loader.hpp"
+#include "memory/hook.hpp"
+
 namespace crystal {
     // When the mod's components act.
     enum class Stage {

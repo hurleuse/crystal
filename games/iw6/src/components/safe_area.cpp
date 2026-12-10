@@ -1,4 +1,13 @@
+#include <array>
+#include <meta>
+#include <string>
+#include <string_view>
+
+#include "core/reflect.hpp"
 #include "game/dvar.hpp"
+#include "game/game.hpp"
+#include "memory/patch.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

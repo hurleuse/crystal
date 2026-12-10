@@ -1,3 +1,15 @@
+#include <algorithm>
+#include <cstddef>
+#include <functional>
+#include <map>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "core/text.hpp"
 #include "gui/menu/rows.hpp"
 
 namespace crystal::gui::menu {

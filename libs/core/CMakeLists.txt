@@ -2,7 +2,6 @@ include(dependencies/glaze)
 
 crystal_library(
     core
-    PRELUDE include/core/prelude.hpp
     PUBLIC
         glaze::glaze
         stdc++exp
@@ -19,7 +18,6 @@ target_compile_definitions(
 
 crystal_tests(
     core
-    PRELUDE include/core/prelude.hpp
     EMBED tests/embedded
     LINKS crystal::core
 )

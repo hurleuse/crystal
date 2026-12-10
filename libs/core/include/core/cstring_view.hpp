@@ -1,6 +1,7 @@
 #pragma once
 
 #include <concepts>
+#include <cstddef>
 #include <meta>
 #include <optional>
 #include <ranges>

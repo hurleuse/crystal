@@ -1,5 +1,24 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "core/files.hpp"
+#include "core/log.hpp"
+#include "core/scoped_value.hpp"
+#include "core/text.hpp"
 #include "game/command.hpp"
 #include "game/dvar.hpp"
+#include "game/game.hpp"
+#include "game/structs/shared.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

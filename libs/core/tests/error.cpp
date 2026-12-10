@@ -1,4 +1,11 @@
 #include <expected>
+#include <memory>
+#include <optional>
+#include <string>
+#include <windows.h>
+
+#include "core/error.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

@@ -1,3 +1,16 @@
+#include <algorithm>
+#include <functional>
+#include <numeric>
+#include <optional>
+#include <ranges>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "core/error.hpp"
+#include "core/scheduler.hpp"
+#include "core/stopwatch.hpp"
+
 namespace crystal::scheduler {
     void Queue::once(Task task, const Duration delay, const Scope& scope) {
         post(std::move(task), delay, std::nullopt, scope);

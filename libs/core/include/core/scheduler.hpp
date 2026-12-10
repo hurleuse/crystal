@@ -1,5 +1,14 @@
 #pragma once
 
+#include <atomic>
+#include <chrono>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <vector>
+
+#include "core/mailbox.hpp"
+
 namespace crystal::scheduler {
     using Duration = std::chrono::nanoseconds;
     using Task = std::move_only_function<void()>;

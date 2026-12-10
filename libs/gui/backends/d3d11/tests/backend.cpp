@@ -1,7 +1,16 @@
+#include <algorithm>
+#include <cstddef>
+#include <d3d11.h>
+#include <functional>
+#include <ranges>
+#include <windows.h>
+
+#include "core/error.hpp"
 #include "gui/canvas.hpp"
 #include "gui/host/d3d11.hpp"
 #include "gui/host/window.hpp"
 #include "gui/overlay.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

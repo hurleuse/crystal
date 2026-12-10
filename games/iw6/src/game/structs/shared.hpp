@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+
 #include "game/structs/assets.hpp"
 
 namespace crystal::game {

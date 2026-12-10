@@ -1,4 +1,18 @@
+#include <array>
+#include <cstddef>
+#include <filesystem>
 #include <fstream>
+#include <ios>
+#include <span>
+#include <string>
+#include <string_view>
+#include <windows.h>
+#include <winternl.h>
+
+#include "core/bytes.hpp"
+#include "core/module.hpp"
+#include "core/scope.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

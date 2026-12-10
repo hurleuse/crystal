@@ -1,5 +1,19 @@
 #pragma once
 
+#include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <windows.h>
+#include <winternl.h>
+
+#include "core/error.hpp"
+
 // An array of unknown bound, because GCC rejects reading the rest of the image through an object the size of the
 // DOS header.
 extern "C" std::byte __ImageBase[];
@@ -39,7 +53,12 @@ namespace crystal {
 
         [[nodiscard]] std::span<const std::byte> section(const std::string_view name) const {
             const auto& nt = headers();
-            const std::span sections{IMAGE_FIRST_SECTION(&nt), nt.FileHeader.NumberOfSections};
+            const auto first_section = reinterpret_cast<std::uintptr_t>(&nt.OptionalHeader)
+                + nt.FileHeader.SizeOfOptionalHeader;
+            const std::span sections{
+                reinterpret_cast<const IMAGE_SECTION_HEADER*>(first_section),
+                nt.FileHeader.NumberOfSections,
+            };
             const auto found = std::ranges::find(sections, name, [](const IMAGE_SECTION_HEADER& header) {
                 const std::string_view padded{reinterpret_cast<const char*>(header.Name), sizeof(header.Name)};
 

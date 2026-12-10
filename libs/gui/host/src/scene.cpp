@@ -1,3 +1,19 @@
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <imgui.h>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "core/config.hpp"
+#include "core/cstring_view.hpp"
+#include "core/ranges.hpp"
+#include "core/text.hpp"
 #include "gui/canvas.hpp"
 #include "gui/host/scene.hpp"
 

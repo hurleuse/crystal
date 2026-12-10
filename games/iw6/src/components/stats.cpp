@@ -1,6 +1,20 @@
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <ranges>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "core/log.hpp"
+#include "core/text.hpp"
 #include "game/command.hpp"
+#include "game/game.hpp"
 #include "game/player_data.hpp"
 #include "game/string_table.hpp"
+#include "game/structs/assets.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

@@ -3,7 +3,7 @@
 # before the executable's own objects in whatever links crystal::loader.
 add_library(crystal_loader_object OBJECT src/loader.cpp)
 
-crystal_target(crystal_loader_object PRELUDE include/loader/prelude.hpp)
+crystal_target(crystal_loader_object)
 
 target_include_directories(
     crystal_loader_object
@@ -48,7 +48,6 @@ include(mod/mod.cmake)
 
 crystal_tests(
     loader
-    PRELUDE include/loader/prelude.hpp
     LINKS crystal::loader
 )
 

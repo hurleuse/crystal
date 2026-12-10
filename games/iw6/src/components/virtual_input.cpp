@@ -1,5 +1,19 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <inplace_vector>
+#include <optional>
+#include <ranges>
+#include <span>
+
+#include "core/log.hpp"
+#include "core/ranges.hpp"
+#include "core/text.hpp"
 #include "game/command.hpp"
+#include "game/game.hpp"
 #include "game/keys.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

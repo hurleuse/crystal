@@ -1,8 +1,8 @@
 # The mod for one game, from the folder that calls this: src/ built into build/bin/<game>/crystal.exe, which runs the
-# game's executable inside its own process, and tests/*.cpp built into <game>_tests with the same prelude, embedded
-# files and libraries. Every source of the mod sees crystal::mod, the name and version it is built as.
+# game's executable inside its own process, and tests/*.cpp built into <game>_tests with the same embedded files
+# and libraries. The generated mod.hpp declares the mod's name and version.
 function(crystal_mod game)
-    cmake_parse_arguments(PARSE_ARGV 1 arg "" "VERSION;EMBED" "PRELUDE;LINKS")
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "VERSION;EMBED" "LINKS")
 
     set(mod_name crystal)
     set(mod_version ${arg_VERSION})
@@ -26,13 +26,7 @@ function(crystal_mod game)
         ${generated}/resources.rc
     )
 
-    crystal_executable(
-        ${game}
-        PRELUDE
-            ${arg_PRELUDE}
-            ${generated}/mod.hpp
-        EMBED ${arg_EMBED}
-    )
+    crystal_executable(${game} EMBED ${arg_EMBED})
 
     set_target_properties(
         ${game}
@@ -45,6 +39,7 @@ function(crystal_mod game)
         ${game}
         PRIVATE
             src
+            ${generated}
     )
 
     target_link_libraries(
@@ -56,7 +51,6 @@ function(crystal_mod game)
 
     crystal_tests(
         ${game}
-        PRELUDE ${arg_PRELUDE}
         LINKS
             crystal::loader
             ${arg_LINKS}

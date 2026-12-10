@@ -1,4 +1,9 @@
+#include <cstddef>
+#include <optional>
+
 #include "game/assets.hpp"
+#include "game/structs/assets.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

@@ -1,7 +1,24 @@
 #pragma once
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <meta>
+#include <optional>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
 #include "core/config.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/vector.hpp"
 #include "game/level.hpp"
+#include "game/structs/assets.hpp"
 #include "game/structs/shared.hpp"
 #include "gui/menu/menu.hpp"
 

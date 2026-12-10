@@ -1,3 +1,13 @@
+#include <atomic>
+#include <cstdint>
+#include <ranges>
+#include <tuple>
+#include <utility>
+
+#include "game/game.hpp"
+#include "gui/d3d11/api.hpp"
+#include "plan.hpp"
+
 namespace crystal {
     namespace {
         ID3D11Device* apex_core_device = nullptr;

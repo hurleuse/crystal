@@ -1,5 +1,27 @@
 #pragma once
 
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <meta>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "component/component.hpp"
+#include "core/error.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
+#include "game/game.hpp"
+
 namespace crystal::dvar {
     using Type = game::DvarType;
     using Flags = game::DvarFlags;

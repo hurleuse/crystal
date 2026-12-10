@@ -1,5 +1,13 @@
+#include <imgui.h>
+#include <ranges>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "core/config.hpp"
 #include "gui/menu/menu.hpp"
 #include "stage.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

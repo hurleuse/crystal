@@ -1,5 +1,13 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <functional>
+#include <iterator>
+#include <numbers>
+#include <ranges>
+
 namespace crystal {
     using Vector = std::array<float, 3>;
 

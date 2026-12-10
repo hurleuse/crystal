@@ -1,3 +1,10 @@
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+#include "memory/address.hpp"
+#include "testing/testing.hpp"
+
 namespace crystal {
     namespace {
         struct Addresses : testing::Suite<Addresses> {

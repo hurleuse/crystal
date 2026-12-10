@@ -1,4 +1,22 @@
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <functional>
+#include <imgui.h>
+#include <inplace_vector>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
 #include "claims.hpp"
+#include "core/error.hpp"
+#include "core/ranges.hpp"
+#include "core/text.hpp"
 #include "gui/input.hpp"
 
 namespace crystal::gui::input {

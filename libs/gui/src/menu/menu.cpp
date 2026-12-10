@@ -1,3 +1,15 @@
+#include <algorithm>
+#include <cmath>
+#include <imgui.h>
+#include <memory>
+#include <ranges>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "core/ranges.hpp"
+#include "core/text.hpp"
 #include "state.hpp"
 
 namespace crystal::gui::menu {

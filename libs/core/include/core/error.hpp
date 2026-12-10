@@ -1,5 +1,21 @@
 #pragma once
 
+#include <array>
+#include <bit>
+#include <concepts>
+#include <cstdint>
+#include <format>
+#include <functional>
+#include <meta>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <windows.h>
+
+#include "core/text.hpp"
+
 namespace crystal {
     [[noreturn]] void panic_formatted(std::string_view pattern, std::format_args args);
 

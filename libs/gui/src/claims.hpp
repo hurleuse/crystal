@@ -1,5 +1,16 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <imgui.h>
+#include <span>
+#include <variant>
+#include <vector>
+
+#include "core/guarded.hpp"
+#include "core/mailbox.hpp"
 #include "gui/input.hpp"
 
 namespace crystal::gui::input {

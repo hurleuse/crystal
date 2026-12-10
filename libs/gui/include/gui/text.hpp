@@ -1,6 +1,9 @@
 #pragma once
 
+#include <functional>
 #include <imgui.h>
+#include <optional>
+#include <string_view>
 
 namespace crystal::gui {
     // A stretch of a line drawn in one colour: its own, or the one the line is drawn in.

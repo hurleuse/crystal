@@ -1,5 +1,9 @@
 #pragma once
 
+#include <imgui.h>
+#include <optional>
+#include <string>
+
 #include "core/config.hpp"
 #include "gui/console.hpp"
 #include "gui/menu/menu.hpp"

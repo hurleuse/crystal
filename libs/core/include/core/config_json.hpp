@@ -1,8 +1,16 @@
 #pragma once
 
+#include <cstdint>
+#include <filesystem>
 #include <glaze/json.hpp>
+#include <meta>
+#include <string>
+#include <utility>
 
 #include "core/config.hpp"
+#include "core/error.hpp"
+#include "core/files.hpp"
+#include "core/text.hpp"
 
 namespace crystal::config {
     struct Options : glz::opts {

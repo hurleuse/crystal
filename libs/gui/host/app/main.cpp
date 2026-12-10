@@ -1,6 +1,24 @@
+#include <charconv>
+#include <cstddef>
+#include <cstdio>
+#include <filesystem>
+#include <imgui.h>
+#include <iterator>
+#include <limits>
+#include <optional>
 #include <print>
+#include <ranges>
+#include <span>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+#include <windows.h>
 
+#include "core/config.hpp"
 #include "core/config_json.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
 #include "gui/host/scene.hpp"
 #include "gui/host/surface.hpp"
 #include "gui/host/window.hpp"

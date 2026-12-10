@@ -1,5 +1,36 @@
 #pragma once
 
+#include <algorithm>
+#include <concepts>
+#include <cstdint>
+#include <format>
+#include <functional>
+#include <meta>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "component/component.hpp"
+#include "core/cstring_view.hpp"
+#include "core/error.hpp"
+#include "core/log.hpp"
+#include "core/reflect.hpp"
+#include "core/scheduler.hpp"
+#include "core/scope.hpp"
+#include "core/text.hpp"
+#include "core/vector.hpp"
+#include "game/game.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/server.hpp"
+#include "tasks.hpp"
+
 namespace crystal::gsc {
     struct Level {};
 

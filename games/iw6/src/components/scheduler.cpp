@@ -1,3 +1,13 @@
+#include <algorithm>
+#include <chrono>
+#include <thread>
+
+#include "component/component.hpp"
+#include "core/stopwatch.hpp"
+#include "game/game.hpp"
+#include "plan.hpp"
+#include "tasks.hpp"
+
 namespace crystal {
     namespace {
         struct Scheduler : Component<Scheduler> {

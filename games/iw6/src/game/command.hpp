@@ -1,5 +1,23 @@
 #pragma once
 
+#include <algorithm>
+#include <concepts>
+#include <cstddef>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "component/component.hpp"
+#include "core/log.hpp"
+#include "core/mailbox.hpp"
+#include "core/ranges.hpp"
+#include "core/text.hpp"
+#include "game/game.hpp"
+#include "game/structs/server.hpp"
+
 namespace crystal::command {
     using Args = std::span<const char* const>;
 

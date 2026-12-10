@@ -1,6 +1,17 @@
 #pragma once
 
+#include <concepts>
+#include <cstddef>
+#include <functional>
+#include <string_view>
+#include <utility>
+
+#include "core/bytes.hpp"
+#include "core/scheduler.hpp"
+#include "game/game.hpp"
 #include "game/gsc.hpp"
+#include "game/structs/server.hpp"
+#include "game/structs/shared.hpp"
 
 namespace crystal::player {
     [[nodiscard]] inline game::Gentity& entity(const std::size_t client) {

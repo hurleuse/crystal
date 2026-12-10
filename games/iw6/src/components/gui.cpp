@@ -1,11 +1,27 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <imgui.h>
+#include <inplace_vector>
+#include <optional>
+#include <string_view>
+#include <utility>
+#include <vector>
+#include <windows.h>
 
+#include "component/component.hpp"
+#include "game/game.hpp"
 #include "game/keys.hpp"
 #include "game/markup.hpp"
+#include "game/structs/shared.hpp"
+#include "gui/d3d11/api.hpp"
 #include "gui/d3d11/backend.hpp"
 #include "gui/input.hpp"
 #include "gui/overlay.hpp"
 #include "gui/theme.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

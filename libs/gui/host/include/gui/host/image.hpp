@@ -1,5 +1,10 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <vector>
+
 namespace crystal::gui::host {
     struct Pixel {
         std::uint8_t red;

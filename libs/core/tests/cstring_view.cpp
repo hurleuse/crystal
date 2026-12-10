@@ -1,3 +1,17 @@
+#include <array>
+#include <concepts>
+#include <cstddef>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+
+#include "core/cstring_view.hpp"
+#include "core/text.hpp"
+#include "testing/testing.hpp"
+
 namespace crystal {
     namespace {
         using namespace literals;

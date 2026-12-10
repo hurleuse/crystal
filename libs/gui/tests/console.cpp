@@ -1,5 +1,17 @@
+#include <array>
+#include <cstddef>
+#include <imgui.h>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/cstring_view.hpp"
+#include "core/log.hpp"
+#include "core/text.hpp"
 #include "gui/console.hpp"
 #include "stage.hpp"
+#include "testing/testing.hpp"
 
 namespace crystal {
     namespace {

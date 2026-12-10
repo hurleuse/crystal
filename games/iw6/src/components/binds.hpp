@@ -1,6 +1,11 @@
 #pragma once
 
+#include <meta>
+#include <string_view>
+#include <vector>
+
 #include "components/menu.hpp"
+#include "core/reflect.hpp"
 
 // Actions of the mod that a player puts on a controller button: a component lists its own in a Binds struct.
 namespace crystal::binds {

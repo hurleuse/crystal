@@ -1,5 +1,10 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+
+#include "gui/d3d11/api.hpp"
+
 namespace crystal::game {
     struct Extent {
         std::size_t count;

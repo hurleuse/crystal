@@ -1,7 +1,10 @@
 #pragma once
 
+#include <functional>
 #include <imgui.h>
+#include <optional>
 
+#include "core/stopwatch.hpp"
 #include "gui/backend.hpp"
 #include "gui/text.hpp"
 

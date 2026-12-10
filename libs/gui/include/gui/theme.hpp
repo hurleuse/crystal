@@ -1,6 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <imgui.h>
+#include <meta>
+#include <string_view>
 
 namespace crystal::gui {
     namespace theme {

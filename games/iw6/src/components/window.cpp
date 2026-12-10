@@ -1,3 +1,9 @@
+#include <string_view>
+#include <windows.h>
+
+#include "mod.hpp"
+#include "plan.hpp"
+
 namespace crystal {
     namespace {
         // The title of the splash screen (Sys_CreateSplashWindow, 0x14054AA80) and of the game window (0x1406317C0).

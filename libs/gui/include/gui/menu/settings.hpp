@@ -1,6 +1,17 @@
 #pragma once
 
+#include <concepts>
+#include <functional>
+#include <meta>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
 #include "core/config.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
 #include "gui/menu/rows.hpp"
 
 // Rows that edit live settings (core/config.hpp), made from the fields of the settings themselves: a bool is a

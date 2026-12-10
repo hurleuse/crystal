@@ -1,5 +1,14 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
+#include <ranges>
+#include <string_view>
+
+#include "core/ranges.hpp"
+#include "game/game.hpp"
+#include "game/structs/assets.hpp"
+
 namespace crystal::string_table {
     struct Keyed {
         const char* table;

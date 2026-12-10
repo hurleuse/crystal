@@ -1,6 +1,8 @@
 #pragma once
 
 #include <imgui.h>
+#include <memory>
+#include <string>
 
 #include "gui/input.hpp"
 #include "gui/menu/settings.hpp"

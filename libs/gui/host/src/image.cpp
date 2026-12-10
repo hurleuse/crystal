@@ -1,3 +1,9 @@
+#include <filesystem>
+#include <ranges>
+#include <string>
+#include <windows.h>
+
+#include "core/files.hpp"
 #include "gui/host/image.hpp"
 
 namespace crystal::gui::host {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/structs/shared.hpp"
 #include "gui/menu/rows.hpp"
 
 // How the local player's weapons handle: what each weapon, or all of them, is set to do when it is swapped, raised

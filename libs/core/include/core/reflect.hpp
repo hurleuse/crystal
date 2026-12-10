@@ -1,11 +1,20 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <charconv>
+#include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <limits>
 #include <meta>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string_view>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "core/ranges.hpp"

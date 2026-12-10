@@ -9,6 +9,5 @@ crystal_library(
 
 crystal_tests(
     memory
-    PRELUDE include/memory/prelude.hpp
     LINKS crystal::memory
 )

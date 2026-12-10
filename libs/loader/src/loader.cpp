@@ -1,4 +1,25 @@
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <bit>
 #include <corecrt_startup.h>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <iterator>
+#include <ranges>
+#include <span>
+#include <string_view>
+#include <vector>
+#include <windows.h>
+#include <winternl.h>
+
+#include "core/error.hpp"
+#include "core/log.hpp"
+#include "core/module.hpp"
+#include "core/ranges.hpp"
+#include "core/text.hpp"
+#include "loader/loader.hpp"
 
 namespace crystal::loader {
     namespace {

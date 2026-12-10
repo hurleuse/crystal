@@ -1,3 +1,15 @@
+#include <array>
+#include <set>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <windows.h>
+
+#include "core/error.hpp"
+#include "core/files.hpp"
+#include "core/scope.hpp"
+#include "testing/testing.hpp"
+
 namespace crystal {
     namespace {
         struct Files : testing::Suite<Files> {

@@ -1,5 +1,9 @@
 #pragma once
 
+#include <d3d11.h>
+#include <imgui.h>
+#include <windows.h>
+
 #include "gui/d3d11/backend.hpp"
 #include "gui/d3d11/com.hpp"
 #include "gui/host/surface.hpp"

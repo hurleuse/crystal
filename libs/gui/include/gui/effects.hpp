@@ -1,6 +1,7 @@
 #pragma once
 
 #include <imgui.h>
+#include <variant>
 
 // What a canvas asks its backend to paint. A backend's shaders read these as their uniforms, so they name the fields:
 // box.center is box_center.

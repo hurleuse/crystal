@@ -1,3 +1,13 @@
+#include <cstddef>
+#include <cstdlib>
+#include <filesystem>
+#include <imgui.h>
+#include <meta>
+#include <utility>
+
+#include "core/error.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
 #include "gui/theme.hpp"
 
 namespace crystal::gui::theme {

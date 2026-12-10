@@ -1,5 +1,19 @@
 #pragma once
 
+#include <algorithm>
+#include <meta>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "component/component.hpp"
+#include "core/files.hpp"
+#include "core/reflect.hpp"
+#include "game/game.hpp"
+#include "game/structs/assets.hpp"
+
 namespace crystal::assets {
     inline constexpr std::string_view custom_directory{"custom_scripts"};
 

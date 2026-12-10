@@ -1,5 +1,17 @@
 #pragma once
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/ranges.hpp"
+
 // The engine's text: ^0 to ^9 switch colour, ^\x01 and ^\x02 start an icon, and other control characters are not shown.
 namespace crystal::markup {
     inline constexpr auto escape = '^';

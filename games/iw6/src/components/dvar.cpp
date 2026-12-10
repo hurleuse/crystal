@@ -1,4 +1,8 @@
+#include "core/bytes.hpp"
+#include "core/text.hpp"
 #include "game/dvar.hpp"
+#include "game/game.hpp"
+#include "plan.hpp"
 
 namespace crystal {
     namespace {

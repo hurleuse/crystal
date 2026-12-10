@@ -6,7 +6,6 @@ gsc_engine(iw6_pc)
 crystal_mod(
     iw6
     VERSION 0.1.0
-    PRELUDE src/prelude.hpp
     EMBED embedded
     LINKS
         crystal::component

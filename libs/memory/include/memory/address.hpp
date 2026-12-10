@@ -1,5 +1,17 @@
 #pragma once
 
+#include <compare>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <format>
+#include <functional>
+#include <optional>
+#include <span>
+#include <type_traits>
+#include <utility>
+
 namespace crystal::memory {
     struct Address {
         std::uintptr_t address;

@@ -1,9 +1,38 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <meta>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
 #include "components/menu.hpp"
 #include "components/weapon_editor.hpp"
+#include "core/guarded.hpp"
+#include "core/ranges.hpp"
+#include "core/reflect.hpp"
+#include "core/text.hpp"
 #include "game/assets.hpp"
+#include "game/game.hpp"
 #include "game/gsc.hpp"
 #include "game/localize.hpp"
+#include "game/structs/assets.hpp"
+#include "game/structs/shared.hpp"
 #include "game/weapon.hpp"
+#include "memory/address.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

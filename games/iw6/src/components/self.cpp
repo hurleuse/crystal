@@ -1,10 +1,25 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <ranges>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "components/binds.hpp"
 #include "components/class_editor.hpp"
 #include "components/game_state.hpp"
 #include "components/menu.hpp"
+#include "core/bytes.hpp"
+#include "core/text.hpp"
+#include "core/vector.hpp"
 #include "game/command.hpp"
+#include "game/game.hpp"
 #include "game/level.hpp"
 #include "game/player.hpp"
+#include "game/structs/server.hpp"
+#include "game/structs/shared.hpp"
+#include "plan.hpp"
 #include "settings.hpp"
 
 namespace crystal {

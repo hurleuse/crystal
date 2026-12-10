@@ -1,5 +1,20 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <ranges>
+#include <safetyhook.hpp>
+#include <span>
+#include <type_traits>
+#include <utility>
+#include <vector>
+#include <windows.h>
+
+#include "core/bytes.hpp"
+#include "core/error.hpp"
 #include "memory/address.hpp"
 
 namespace crystal::memory {
