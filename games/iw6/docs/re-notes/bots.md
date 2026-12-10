@@ -23,3 +23,13 @@ menu.
   `level.bot_funcs` is undefined where no bot support was initialised. The menu calls `spawn_bot` on the level, and
   the script picks the host's `sessionteam` or the other one, falling back to `autoassign` when that is `none`
   (free-for-all) or `spectator`.
+- **The spawn callback assigns a slot in the requested team's pool.** `spawn_bot_latent` calls it after
+  `SpawnTestClient` and setting `bot_team`, before starting `bot_think`. Each menu bot takes the team's lowest
+  unoccupied slot and keeps it for respawns and Players > Save. Disconnected bots free their slots, and
+  `ClientConnect` (`0x1403CDAC0`) clears the assignment before reusing a client number. A bot assigned to an empty
+  slot spawns with its generated profile. Players > Save writes the profile directly into the assigned slot.
+- **The Players script handles `connected` after the spawn callback.** `VM_Notify` queues the thread that handles
+  `begin` for the script runner, so the spawn callback runs before that thread emits `connected`. The
+  [Players connection watcher](players.md) gets no saved team for a bot assigned to a pool. `ClientUserinfoChanged`
+  runs earlier, when `SV_AddBot` connects from `NA_BOT` before setting `testClient` to `TC_BOT`. Profile restoration
+  for connecting bots waits for the spawn callback or the `connected` watcher.

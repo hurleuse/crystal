@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "components/menu.hpp"
+#include "core/error.hpp"
+#include "core/ranges.hpp"
 #include "core/reflect.hpp"
 #include "core/text.hpp"
 #include "core/vector.hpp"
@@ -39,6 +41,13 @@ namespace crystal {
             Vector (*self)(const game::Gentity&);
             Target target;
         };
+
+        struct BotSlot {
+            Settings::Team team;
+            std::size_t index;
+        };
+
+        std::array<std::optional<BotSlot>, game::max_clients> bot_slots{};
 
         constexpr auto reach = 65536.0f;
         constexpr auto clearance = 16.0f;
@@ -103,10 +112,20 @@ namespace crystal {
             });
         }
 
-        [[nodiscard]] std::optional<Settings::Player> saved(const std::size_t client) {
-            return saved_on_map([client](const Settings::Map& map) {
-                return map.players[client];
-            });
+        [[nodiscard]] std::optional<const Settings::Player&> saved(
+            const Settings::Maps& maps,
+            const std::size_t client
+        ) {
+            const auto map = lookup(maps, level::map_name());
+            if (not map) {
+                return std::nullopt;
+            }
+
+            if (const auto& slot = bot_slots[client]) {
+                return map->bot_profiles.for_team(slot->team)[slot->index];
+            }
+
+            return map->players[client];
         }
 
         [[nodiscard]] Settings::Player recorded(const game::Gclient& client) {
@@ -128,11 +147,7 @@ namespace crystal {
 
         void restore(game::ClientState& state, const Settings::Player& player) {
             copy_terminated(state.name, player.name);
-
-            if (player.clan_tag) {
-                apply_clan_tag(state, *player.clan_tag);
-            }
-
+            apply_clan_tag(state, player.clan_tag);
             state.rank = player.rank;
             state.prestige = player.prestige;
         }
@@ -183,7 +198,13 @@ namespace crystal {
             auto message = formatted("Saved {}", record.name);
 
             save_on_map([&](Settings::Map& map) {
-                map.players[player::number(player)] = std::move(record);
+                const auto client = player::number(player);
+                if (const auto& slot = bot_slots[client]) {
+                    record.team = slot->team;
+                    map.bot_profiles.for_team(slot->team)[slot->index] = std::move(record);
+                } else {
+                    map.players[client] = std::move(record);
+                }
             });
 
             menu::toast(std::move(message));
@@ -234,7 +255,7 @@ namespace crystal {
         ) {
             return {
                 .get = [shown] {
-                    return shown->clan_tag.value_or("");
+                    return shown->clan_tag;
                 },
                 .set = [client, shown](const std::string& value) {
                     if (shown->clan_tag == value) {
@@ -341,10 +362,20 @@ namespace crystal {
 
         struct Players : Component<Players> {
             struct Hooks {
-                static void client_spawn(const auto next, game::Gentity* const player, auto...) {
-                    const auto record = saved(player::number(*player));
+                static const char* client_connect(const auto next, const std::int32_t client, auto) {
+                    bot_slots[static_cast<std::size_t>(client)].reset();
 
-                    if (not record or player->client->sess.session_state != game::SessionState::playing) {
+                    return next();
+                }
+
+                static void client_spawn(const auto next, game::Gentity* const player, auto...) {
+                    if (player->client->sess.session_state != game::SessionState::playing) {
+                        return next();
+                    }
+
+                    const auto& [maps] = settings<Settings::Maps>();
+                    const auto record = saved(maps, player::number(*player));
+                    if (not record) {
                         return next();
                     }
 
@@ -357,8 +388,9 @@ namespace crystal {
                     next();
 
                     const auto client = static_cast<std::size_t>(reference.number);
+                    const auto& [maps] = settings<Settings::Maps>();
 
-                    if (const auto record = saved(client)) {
+                    if (const auto record = saved(maps, client)) {
                         restore(player::entity(client).client->sess.cs, *record);
                     } else if (is_local_human(client) and is_mp()) {
                         auto& state = player::entity(client).client->sess.cs;
@@ -371,14 +403,19 @@ namespace crystal {
                     next();
 
                     const auto client = static_cast<std::size_t>(client_num);
-                    const auto record = saved(client);
-
-                    if (record) {
-                        restore(player::entity(client).client->sess.cs, *record);
+                    auto& session = player::entity(client).client->sess;
+                    if (session.connected == game::ClientConnected::connecting
+                        and game::svs.get()->clients[client].header.netchan.remote_address.type == game::Netadrtype::bot) {
+                        return;
                     }
 
-                    if (is_local_human(client) and (not record or not record->clan_tag)) {
-                        auto& state = player::entity(client).client->sess.cs;
+                    const auto& [maps] = settings<Settings::Maps>();
+                    const auto record = saved(maps, client);
+
+                    if (record) {
+                        restore(session.cs, *record);
+                    } else if (is_local_human(client)) {
+                        auto& state = session.cs;
                         const auto style = game::gamer_profile_get_using_elite_clan_tag(keys::local_client);
 
                         state.use_elite_clan_tag = std::to_underlying(style);
@@ -393,8 +430,61 @@ namespace crystal {
             };
 
             struct Builtins {
-                static std::optional<Settings::Team> saved_team(const game::Gentity& self) {
-                    return saved(player::number(self)).and_then(&Settings::Player::team);
+                static void assign_bot_profile(game::Gentity& self, const Settings::Team team) {
+                    const auto client = player::number(self);
+                    if (client >= game::max_clients or not player::connected(client)
+                        or game::svs.get()->clients[client].test_client != game::TestClientType::bot) {
+                        gsc::error("assign_bot_profile requires a connected bot");
+                    }
+
+                    auto& assignment = bot_slots[client];
+                    if (assignment) {
+                        if (assignment->team != team) {
+                            gsc::error("assign_bot_profile cannot change a bot's profile team");
+                        }
+
+                        return;
+                    }
+
+                    std::array<bool, game::max_clients> occupied{};
+
+                    for (const auto& [index, slot] : bot_slots | std::views::enumerate) {
+                        if (slot and slot->team == team and player::connected(static_cast<std::size_t>(index))) {
+                            occupied[slot->index] = true;
+                        }
+                    }
+
+                    assignment = BotSlot{
+                        .team = team,
+                        .index = checked(occupied | index_of(false)),
+                    };
+
+                    const auto& [maps] = settings<Settings::Maps>();
+                    if (const auto record = saved(maps, client)) {
+                        restore(self.client->sess.cs, *record);
+                    }
+                }
+
+                static std::optional<Settings::Team> restore_connected_profile(game::Gentity& self) {
+                    const auto client = player::number(self);
+                    if (client >= game::max_clients or self.client == nullptr) {
+                        gsc::error("restore_connected_profile requires a client");
+                    }
+
+                    if (bot_slots[client]) {
+                        return std::nullopt;
+                    }
+
+                    const auto& [maps] = settings<Settings::Maps>();
+                    if (const auto record = saved(maps, client)) {
+                        if (game::svs.get()->clients[client].test_client != game::TestClientType::none) {
+                            restore(self.client->sess.cs, *record);
+                        }
+
+                        return record->team;
+                    }
+
+                    return std::nullopt;
                 }
             };
 

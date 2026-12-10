@@ -43,6 +43,7 @@
 ## Repository and documentation
 
 - Keep `main` as the only local branch and use a single checkout, with one agent or human making changes at a time.
+- Do not add data migration code. Read and write the current format.
 - Use repository-relative paths or refer to locations by role, such as “the game folder.” Keep user directories, usernames, hostnames, and network addresses out of the repository. The game's own network strings in reference dumps are an exception.
 - Verify that every link and repository path named in documentation resolves.
 - For each function `Symbol` in a game's `src/game/game.hpp`, verify that its address is a function entry in the game's ship dump. Verify that data symbols point outside code. Check function entry addresses cited in the game's documentation against its `game.hpp`.

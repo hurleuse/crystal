@@ -182,11 +182,22 @@ namespace crystal {
 
         struct Player {
             std::string name;
-            std::optional<std::string> clan_tag;
+            std::string clan_tag;
             int rank;
             int prestige;
             std::optional<Team> team;
             Location location;
+        };
+
+        using PlayerSlots = std::array<std::optional<Player>, game::max_clients>;
+
+        struct BotProfiles {
+            PlayerSlots axis;
+            PlayerSlots allies;
+
+            [[nodiscard]] auto& for_team(this auto& self, const Team team) {
+                return team == Team::axis ? self.axis : self.allies;
+            }
         };
 
         struct Ammo {
@@ -266,7 +277,8 @@ namespace crystal {
         };
 
         struct Map {
-            std::array<std::optional<Player>, game::max_clients> players;
+            PlayerSlots players;
+            BotProfiles bot_profiles;
             std::optional<Location> location;
             std::optional<GameState> state;
         };

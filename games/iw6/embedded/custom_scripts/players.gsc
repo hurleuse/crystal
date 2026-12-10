@@ -1,13 +1,14 @@
 init() {
-    if (level.teambased) {
-        level thread restore_teams();
-    }
+    level thread restore_players();
 }
 
-restore_teams() {
+restore_players() {
     for (;;) {
         level waittill("connected", player);
-        player.addtoteam = player saved_team();
+        team = player restore_connected_profile();
+        if (level.teambased) {
+            player.addtoteam = team;
+        }
     }
 }
 

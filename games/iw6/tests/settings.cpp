@@ -41,7 +41,7 @@ namespace crystal {
                 testing::expect_equal(files::read("config.json").value(), saved);
             }
 
-            static void player_clan_tag_round_trips_and_defaults_to_unset_when_absent() {
+            static void player_clan_tag_round_trips() {
                 config::Stored<Settings> stored{"config.json"};
 
                 stored.edit([](Settings::Maps& maps) {
@@ -69,20 +69,27 @@ namespace crystal {
                 const auto& [maps] = reread.view<Settings::Maps>();
                 const auto& map = maps.at("mp_prisonbreak");
 
-                testing::expect_equal(map.players[0]->clan_tag.value(), std::string{"IW6"});
-                testing::expect_equal(map.players[1]->clan_tag.value(), std::string{});
+                testing::expect_equal(map.players[0]->clan_tag, std::string{"IW6"});
+                testing::expect_equal(map.players[1]->clan_tag, std::string{});
+            }
 
-                files::write(
-                    "legacy.json",
-                    R"({"maps":{"mp_prisonbreak":{"players":[{"name":"Old","rank":5,"prestige":2,"location":{"origin":[0,0,0],"angles":[0,0,0]}}]}}})"
-                );
+            static void team_bot_profiles_round_trip_independently() {
+                config::Stored<Settings> stored{"config.json"};
+                stored.edit([](Settings::Maps& maps) {
+                    auto& map = maps["mp_prisonbreak"];
+                    map.players[1].emplace().name = "Player Slot";
+                    map.bot_profiles.axis[0].emplace().name = "First Axis";
+                    map.bot_profiles.allies[0].emplace().name = "First Allies";
+                });
+                stored.sync();
 
-                const config::Stored<Settings> legacy{"legacy.json"};
-                const auto& [legacy_maps] = legacy.view<Settings::Maps>();
-                const auto& old_player = legacy_maps.at("mp_prisonbreak").players[0];
+                const config::Stored<Settings> reread{"config.json"};
+                const auto& [maps] = reread.view<Settings::Maps>();
+                const auto& map = maps.at("mp_prisonbreak");
 
-                testing::expect(old_player.has_value(), "legacy player parsed");
-                testing::expect(not old_player->clan_tag.has_value(), "missing clan_tag stays unset");
+                testing::expect_equal(map.players[1]->name, std::string{"Player Slot"});
+                testing::expect_equal(map.bot_profiles.axis[0]->name, std::string{"First Axis"});
+                testing::expect_equal(map.bot_profiles.allies[0]->name, std::string{"First Allies"});
             }
         };
     }
